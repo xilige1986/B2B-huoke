@@ -13,7 +13,14 @@ import { marketNameForCode } from '../core/google-params';
 import { TradeLead, HuntingOptions } from '../types';
 import axios from 'axios';
 
-const CONTACT_PATH_PATTERN = /(contact|contacto|about|nosotros|empresa|company|quienes-somos)/i;
+const CONTACT_PATH_PATTERN = /(contact|contacto|contatti|kontakt|about|nosotros|empresa|company|quienes-somos|impressum)/i;
+const COMMON_CONTACT_PATHS = ['/contact', '/contact-us', '/kontakt', '/contacto', '/impressum'];
+const BROWSER_HEADERS = {
+  'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36',
+  'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
+  'Accept-Language': 'en-US,en;q=0.9,de;q=0.8,es;q=0.7,pt;q=0.6',
+  'Upgrade-Insecure-Requests': '1',
+};
 
 function extractDomain(url: string): string {
   try {
@@ -27,8 +34,8 @@ async function fetchPage(url: string): Promise<{ text: string; contactLinks: str
   return withCache('page', cacheKey('page', url), async () => {
     try {
       const res = await withRetry(() => axios.get(url, {
-        timeout: 10000,
-        headers: { 'User-Agent': 'Mozilla/5.0 (compatible; Googlebot/2.1)' },
+        timeout: 12000,
+        headers: BROWSER_HEADERS,
       }), { retries: 1, baseDelayMs: 500 });
       const html = String(res.data);
       const text = html
@@ -41,7 +48,7 @@ async function fetchPage(url: string): Promise<{ text: string; contactLinks: str
       const contactLinks: string[] = [];
       const hrefRegex = /href=["']([^"']+)["']/gi;
       let m: RegExpExecArray | null;
-      while ((m = hrefRegex.exec(html)) !== null && contactLinks.length < 2) {
+      while ((m = hrefRegex.exec(html)) !== null && contactLinks.length < 3) {
         const href = m[1].trim();
         if (!CONTACT_PATH_PATTERN.test(href)) continue;
         try {
@@ -54,10 +61,29 @@ async function fetchPage(url: string): Promise<{ text: string; contactLinks: str
         }
       }
       return { text, contactLinks };
-    } catch {
+    } catch (err: any) {
+      const status = err?.response?.status || err?.code || 'timeout';
+      logger.debug(`Page fetch failed (${status}): ${url.slice(0, 80)}`);
       return { text: '', contactLinks: [] };
     }
   }, { shouldCache: p => p.text.length > 0 });
+}
+
+/** 首页未给出联系页链接时，尝试常见联系路径（纯直连，不消耗 SERP 额度） */
+async function probeContactPaths(baseUrl: string): Promise<string> {
+  if (process.env.CONTACT_PATH_PROBE === 'false') return '';
+  try {
+    const u = new URL(baseUrl);
+    const origin = u.origin;
+    for (const p of COMMON_CONTACT_PATHS.slice(0, 3)) {
+      const page = await fetchPage(origin + p);
+      const found = extractContacts(page.text, u.hostname.replace(/^www\./, ''));
+      if (found.emails.length || found.phones.length || found.whatsapp.length) return page.text;
+    }
+  } catch {
+    // ignore
+  }
+  return '';
 }
 
 function filterExtraContacts(
@@ -89,22 +115,19 @@ function filterExtraContacts(
 
 /**
  * AI 复核联系方式：只允许从页面正则候选中确认，杜绝 AI 编造邮箱/电话；
- * 若 AI 未输出任何联系方式（解析失败或保守），则回退保留候选。
+ * 按类别独立兜底：AI 对某一类未输出或格式不匹配时，保留正则候选，避免误删真实联系方式。
  */
 function applyAiReviewedContacts(candidates: ContactInfo, aiContacts?: Partial<ContactInfo>): ContactInfo {
-  const aiEmails = (aiContacts?.emails || []).map(v => String(v).toLowerCase());
-  const aiPhones = (aiContacts?.phones || []).map(v => String(v).toLowerCase());
-  const aiWhatsapp = (aiContacts?.whatsapp || []).map(v => String(v).toLowerCase());
-  if (!aiEmails.length && !aiPhones.length && !aiWhatsapp.length) return candidates;
-
-  const intersect = (pool: string[], approved: string[]): string[] => {
-    const allowed = new Set(approved);
-    return pool.filter(v => allowed.has(v.toLowerCase()));
+  const pick = (pool: string[], approved: unknown[] | undefined): string[] => {
+    const allowed = new Set((approved || []).map(v => String(v).toLowerCase()));
+    if (!allowed.size) return pool;
+    const kept = pool.filter(v => allowed.has(v.toLowerCase()));
+    return kept.length ? kept : pool;
   };
   return {
-    emails: intersect(candidates.emails, aiEmails),
-    phones: intersect(candidates.phones, aiPhones),
-    whatsapp: intersect(candidates.whatsapp, aiWhatsapp),
+    emails: pick(candidates.emails, aiContacts?.emails),
+    phones: pick(candidates.phones, aiContacts?.phones),
+    whatsapp: pick(candidates.whatsapp, aiContacts?.whatsapp),
     wechat: candidates.wechat,
     website: candidates.website,
   };
@@ -223,11 +246,21 @@ export async function runHuntingWorkflow(opts: HuntingOptions = {}): Promise<Tra
     for (const sub of subPages) {
       if (sub.text) fullText += ' ' + sub.text;
     }
-    const contacts = extractContacts(fullText + ' ' + r.snippet, pageDomain);
+    let contacts = extractContacts(fullText + ' ' + r.snippet, pageDomain);
+    if (!contacts.emails.length && !contacts.phones.length && !contacts.whatsapp.length && mainPage.text) {
+      const probed = await probeContactPaths(r.url);
+      if (probed) {
+        fullText += ' ' + probed;
+        contacts = extractContacts(fullText + ' ' + r.snippet, pageDomain);
+      }
+    }
     const companyName = extractCompanyName(fullText, r.title);
     const country = detectCountry(fullText + r.url, r.market);
     return { ...r, fullText, contacts, companyName, country, domain: pageDomain };
   });
+  const fetched = enriched.filter(e => e.fullText.length > 0).length;
+  const withCandidates = enriched.filter(e => e.contacts.emails.length || e.contacts.phones.length || e.contacts.whatsapp.length).length;
+  logger.info(`Page extraction: ${fetched}/${enriched.length} fetched, ${withCandidates} with candidate contacts`);
 
   // Step 3: 规则引擎 + DeepSeek AI 双层评分；同一轮 AI 顺带复核页面候选联系方式（不额外消耗 SERP）
   const scored = await scoreLeadsBatch(

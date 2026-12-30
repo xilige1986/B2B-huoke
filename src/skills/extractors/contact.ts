@@ -46,11 +46,34 @@ function normalizePhone(raw: string): string | null {
   // 排除明显的 8 位日期（YYYYMMDD）和无国家码的年份开头编号
   if (!hasPlus && /^(19|20)\d{6}$/.test(digits)) return null;
   if (!hasPlus && /^(19|20)\d{2}$/.test(digits.slice(0, 4)) && digits.length === 8) return null;
-  return hasPlus ? `+${digits}` : digits;
+  // E.164 不含国内长途前缀 0（例如 +49 (0) 821/2594548 → +498212594548）
+  if (hasPlus) return `+${digits.replace(/^(\d{1,3})0(\d{7,})$/, '$1$2')}`;
+  return digits;
+}
+
+function decodeHtmlEntities(text: string): string {
+  return text
+    .replace(/&#x([0-9a-f]+);/gi, (_, hex) => String.fromCodePoint(parseInt(hex, 16)))
+    .replace(/&#(\d+);/g, (_, dec) => String.fromCodePoint(Number(dec)))
+    .replace(/&nbsp;/gi, ' ')
+    .replace(/&amp;/gi, '&');
+}
+
+/** 还原欧洲 B2B 站点常见的防垃圾邮箱写法：name(at)domain.tld / name [at] domain [dot] tld */
+function deobfuscateEmails(text: string): string {
+  return text
+    .replace(
+      /([a-zA-Z0-9._%+\-]+)\s*(?:\[at\]|\(at\)|\{at\}|@\s*(?:\[at\]|\(at\)))\s*([a-zA-Z0-9.\-]+)\s*(?:\[dot\]|\(dot\)|\{dot\}|\.)\s*([a-zA-Z]{2,})/gi,
+      '$1@$2.$3'
+    )
+    .replace(
+      /([a-zA-Z0-9._%+\-]+)\s*(?:\[at\]|\(at\)|\{at\}|\bat\b)\s*([a-zA-Z0-9.\-]+\.[a-zA-Z]{2,})/gi,
+      '$1@$2'
+    );
 }
 
 function cleanTextForContacts(text: string): string {
-  return text
+  return deobfuscateEmails(decodeHtmlEntities(text))
     .replace(/\b\d{4}[-/]\d{1,2}[-/]\d{1,2}\b/g, ' ')
     .replace(/\b\d{1,2}:\d{2}(?::\d{2})?\b/g, ' ')
     .replace(/\b(?:19|20)\d{2}\b/g, ' ');
@@ -61,7 +84,7 @@ export function extractContacts(text: string, domain?: string): ContactInfo {
 
   const emailSet = new Set<string>();
   for (const m of cleaned.match(/[a-zA-Z0-9._%+\-]+@[a-zA-Z0-9.\-]+\.[a-zA-Z]{2,}/g) || []) {
-    const email = m.toLowerCase();
+    const email = m.toLowerCase().replace(/^[^a-z0-9]+/, '');
     if (!isBlockedEmail(email)) emailSet.add(email);
   }
   // 与线索同域名的邮箱优先展示
@@ -72,7 +95,7 @@ export function extractContacts(text: string, domain?: string): ContactInfo {
   });
 
   const phoneSet = new Set<string>();
-  for (const m of cleaned.match(/(?:\+\d{1,3}[\s.\-]?)?(?:\(?\d{2,4}\)?[\s.\-]?)\d{3,4}[\s.\-]?\d{3,4}(?:[\s.\-]?\d{1,4})?/g) || []) {
+  for (const m of cleaned.match(/(?:\+\s*\d{1,3}[\s./\-]*(?:\(0\)|\(00\))?[\s./\-]*)?(?:\(?\d{2,4}\)?[\s./\-]*)\d{3,4}[\s./\-]*\d{3,4}(?:[\s./\-]*\d{1,4})?/g) || []) {
     const normalized = normalizePhone(m);
     if (normalized) phoneSet.add(normalized);
   }

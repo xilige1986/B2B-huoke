@@ -67,7 +67,7 @@ export async function scoreLead(
 
   return withCache('score', cacheK, async () => {
     const candidateBlock = candidateContacts
-      ? `\nCandidate contact details extracted from this page (select ONLY genuine ones belonging to this buyer, NEVER invent new values):\n- Emails: ${(candidateContacts.emails || []).join(', ') || 'none'}\n- Phones: ${(candidateContacts.phones || []).join(', ') || 'none'}\n- WhatsApp: ${(candidateContacts.whatsapp || []).join(', ') || 'none'}\nExclude third-party, example, platform, or unrelated contact details.`
+      ? `\nCandidate contact details extracted from this page (copy ALL genuine ones belonging to this buyer into the contacts field; NEVER invent new values):\n- Emails: ${(candidateContacts.emails || []).join(', ') || 'none'}\n- Phones: ${(candidateContacts.phones || []).join(', ') || 'none'}\n- WhatsApp: ${(candidateContacts.whatsapp || []).join(', ') || 'none'}\nOnly exclude obvious third-party, example, platform, or unrelated contact details; when uncertain, keep the candidate.`
       : '';
     const prompt = `You are a filter that removes supplier pages. Analyze this Google search result for buyers of: ${productContext}.
 

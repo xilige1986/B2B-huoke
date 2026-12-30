@@ -345,3 +345,19 @@
 - [x] **12.3 保留用量统计并验收**
   - `server/usage-store.js` 的 `usage_events` 与埋点不变；`/api/usage`、`/api/usage/report` 正常
   - `npx tsc --noEmit`、服务端与前端语法检查通过；`/api/license` 返回 404，`/api/keyword-suggest` 无授权拦截正常返回，面板 HTTP 200；README 第 7 节同步
+
+---
+
+## 第十三批：提升联系方式提取率（不增加默认 SERP 消耗）
+
+- [x] **13.1 联系人正则增强**（`src/skills/extractors/contact.ts`）
+  - 解码 HTML 实体，还原 `(at)` / `[at]` / `[dot]` / `&#64;` 混淆邮箱
+  - 电话正则支持 `+ 49 (0) 821/ 2594548` 这类含国家码、`(0)` 长途前缀与斜杠分隔的国际格式，并去除 E.164 长途 0
+- [x] **13.2 页面抓取与复核兜底**（`src/workflows/hunting.ts`、`src/skills/ai/scorer.ts`）
+  - 改用常规浏览器请求头，联系页链接上限 2→3 并覆盖 `kontakt / contatti / impressum`
+  - 首页无候选联系方式时直连探测 `/contact`、`/contact-us`、`/kontakt`（零 SERP 消耗，可 `CONTACT_PATH_PROBE=false` 关闭）
+  - AI 复核改为按类别独立兜底，避免 AI 漏报某一类导致已确认邮箱/电话被交集误删；日志新增 `Page extraction: X/Y fetched, Z with candidate contacts` 与抓取失败原因
+- [x] **13.3 验收**
+  - 页面缓存对比：邮箱命中 17→18、电话 29→31，DEL-KO 的 `kundenservice(at)del-ko.de` 与 `+498212594548` 可正常提取
+  - 缓存查询复跑：4/8 页面抓到正文且均有候选联系方式，SERP 0 次；开启 `CONTACT_ENRICH_LIMIT=2` 后额外补回被 403 拦截站点的 `cde@azenn-connect.fr`，SERP 1 次
+  - `npx tsc --noEmit` 与服务端语法通过，测试线索已清理，README 第 4 节与 `.env.example` 同步
