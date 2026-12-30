@@ -6,6 +6,8 @@
 - **额度友好**：每轮挖掘仅消耗 **1 次** Google SERP 查询（命中缓存为 0 次），后期判断交给 AI
 - **产品驱动**：中文输入产品、可选关键词输出语言；产品资料与对应关键词一起保存到 SQLite，下次直接选用
 - **免费使用与用量统计**：无授权限制；SQLite 记录每轮挖掘、SERP、AI token 与估算成本，可导出 CSV 报告
+- **GitHub 更新提醒**：面板顶部可手动或每小时自动检查仓库更新，确认后才拉取并重启
+- **使用咨询微信：13480115176** · 技术支持：[okrvv](https://www.okrvv.cn)
 
 ---
 
@@ -167,7 +169,7 @@ npm run hunt -- --keyword "LED bulb importer" --gl PE --hl en --num 10 --score 5
 | `DEEPSEEK_API_KEY` | — | AI 评分 / 关键词 / 开发信 |
 | `DEEPSEEK_MODEL` | `deepseek-flash` | AI 模型 |
 | `MIN_SCORE` | `5` | 最低意向分 |
-| `GOOGLE_GL` / `GOOGLE_HL` / `GOOGLE_NUM` | 空 / 空 / `10` | 面板默认 Google 参数 |
+| `GOOGLE_GL` / `GOOGLE_HL` / `GOOGLE_NUM` | `US` / 空 / `30` | 面板默认 Google 参数（gl 即目标市场，默认美国） |
 | `CACHE_ENABLED` / `CACHE_TTL_HOURS` | `true` / `72` | 本地缓存开关与小时数 |
 | `CONTACT_ENRICH_LIMIT` | `0` | 额外联系方式补全上限（0 = 完全由 AI 复核页面） |
 | `SEARCH_CONCURRENCY` / `FETCH_CONCURRENCY` / `AI_CONCURRENCY` | `3 / 6 / 4` | 并发度 |
@@ -233,6 +235,9 @@ A：确认已点「保存产品资料」并看到「✓ 已保存到 SQLite」�
 
 **Q：用量报告里的估算成本准吗？**  
 A：按可配置价目（默认 Serper $0.001/次、DeepSeek flash 入 $0.15/百万 token、出 $0.6/百万 token）估算，仅作内部核算参考，实际扣费以服务商账单为准。
+
+**Q：本地运行怎么知道 GitHub 仓库有没有更新？**  
+A：面板顶部点「⟳ 检查更新」，面板打开时也会每小时后台静默检查（未认证 GitHub API 每小时 60 次额度足够）。只有检测到新提交才会显示提示条与远端提交信息；本地已跟踪源码有未提交改动时会列出具体文件并禁用「拉取并重启面板」，避免覆盖你的调整。拉取采用 `--ff-only`，`.env` 与 `data/` 不纳入 Git、不受影响，成功后自动重启面板。
 
 ---
 

@@ -2,7 +2,7 @@ const http = require('http');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
-const { spawn } = require('child_process');
+const { spawn, execFile } = require('child_process');
 
 const ROOT = path.resolve(__dirname, '..');
 const PORT = Number(process.env.PORT) || 3456;
@@ -33,6 +33,110 @@ const GOOGLE_LANGUAGES = [
 const GOOGLE_NUMS = [10, 20, 30, 50, 100];
 const runs = new Map();
 let currentRunId = null;
+
+// ── GitHub 更新检查（只读检测 + 用户确认后拉取重启，不自动 stash/reset）──
+const GITHUB_REPO = 'xilige1986/B2B-huoke';
+const GITHUB_BRANCH = 'main';
+
+function git(args, timeoutMs = 12000) {
+  return new Promise((resolve, reject) => {
+    execFile('git', args, {
+      cwd: ROOT, timeout: timeoutMs, maxBuffer: 1024 * 1024, windowsHide: true,
+    }, (err, stdout, stderr) => {
+      if (err) return reject(new Error(String(stderr || err.message).trim().slice(0, 400)));
+      resolve(String(stdout).trim());
+    });
+  });
+}
+
+async function localGitInfo() {
+  const out = await git(['log', '-1', '--date=iso-strict', '--format=%H|%h|%ad|%s']);
+  const [sha, short, date, ...rest] = out.split('|');
+  return { sha, short, date, message: rest.join('|') };
+}
+
+async function worktreeStatus() {
+  const out = await git(['status', '--porcelain', '--untracked-files=no']);
+  const files = out ? out.split(/\r?\n/).map(l => l.replace(/^\s*[MADRCU?!]{1,2}\s+/, '').trim()).filter(Boolean) : [];
+  return { clean: files.length === 0, files };
+}
+
+async function remoteLatestCommit() {
+  try {
+    const r = await fetch(`https://api.github.com/repos/${GITHUB_REPO}/commits?sha=${GITHUB_BRANCH}&per_page=1`, {
+      headers: { Accept: 'application/vnd.github+json', 'User-Agent': 'b2b-huoke-local-panel' },
+      signal: AbortSignal.timeout(8000),
+    });
+    if (r.ok) {
+      const arr = await r.json();
+      const c = arr && arr[0];
+      if (c && c.sha) {
+        return {
+          source: 'github-api',
+          sha: c.sha,
+          short: c.sha.slice(0, 7),
+          date: (c.commit && (c.commit.author?.date || c.commit.committer?.date)) || '',
+          message: ((c.commit && c.commit.message) || '').split(/\r?\n/)[0],
+          author: (c.author && c.author.login) || (c.commit && c.commit.author?.name) || '',
+          htmlUrl: c.html_url || `https://github.com/${GITHUB_REPO}/commit/${c.sha}`,
+        };
+      }
+    }
+  } catch { /* 网络/限流时回退 git ls-remote */ }
+  const out = await git(['ls-remote', 'origin', `refs/heads/${GITHUB_BRANCH}`], 10000);
+  const sha = out.split(/\s+/)[0];
+  if (!sha || !/^[0-9a-f]{40}$/i.test(sha)) throw new Error('无法读取远端提交');
+  return {
+    source: 'git-ls-remote', sha, short: sha.slice(0, 7),
+    date: '', message: '', author: '',
+    htmlUrl: `https://github.com/${GITHUB_REPO}/commit/${sha}`,
+  };
+}
+
+async function checkUpdate() {
+  const [local, remote, wt] = await Promise.all([
+    localGitInfo().catch(e => ({ error: e.message })),
+    remoteLatestCommit(),
+    worktreeStatus().catch(e => ({ clean: false, files: [e.message], error: e.message })),
+  ]);
+  return {
+    repo: GITHUB_REPO,
+    branch: GITHUB_BRANCH,
+    local,
+    remote,
+    upToDate: local.sha && remote.sha ? local.sha === remote.sha : null,
+    clean: wt.clean,
+    dirtyFiles: wt.files || [],
+    checkedAt: new Date().toISOString(),
+  };
+}
+
+function scheduleRestart(delayMs = 600) {
+  setTimeout(() => {
+    try {
+      const launcherCode = `
+const net=require('net'),{spawn}=require('child_process');
+let tries=0;
+(function tick(){
+  const s=net.connect(${PORT},'127.0.0.1');
+  s.on('connect',()=>{s.destroy();if(++tries<60)setTimeout(tick,150);else process.exit(1);});
+  s.on('error',()=>{
+    const c=spawn(process.execPath,[${JSON.stringify(path.join(__dirname, 'ui-server.js'))}],{
+      cwd:${JSON.stringify(ROOT)},detached:true,stdio:'ignore',windowsHide:true,env:process.env
+    });
+    c.unref();process.exit(0);
+  });
+})();`;
+      const launcher = spawn(process.execPath, ['-e', launcherCode], {
+        cwd: ROOT, detached: true, stdio: 'ignore', windowsHide: true,
+      });
+      launcher.unref();
+    } catch (e) { console.error('restart launcher error:', e.message); }
+    try { server.closeAllConnections?.(); } catch {}
+    try { server.close(); } catch {}
+    setTimeout(() => process.exit(0), 250);
+  }, delayMs);
+}
 
 function sendJson(res, status, data) {
   const body = JSON.stringify(data);
@@ -395,7 +499,7 @@ const server = http.createServer(async (req, res) => {
         googleDefaults: {
           gl: String(process.env.GOOGLE_GL || '').trim().toUpperCase(),
           hl: String(process.env.GOOGLE_HL || '').trim(),
-          num: Number(process.env.GOOGLE_NUM) || 10,
+          num: Number(process.env.GOOGLE_NUM) || 30,
         },
         cache: cacheStats(),
         quota: {
@@ -684,6 +788,46 @@ const server = http.createServer(async (req, res) => {
         'Content-Disposition': `attachment; filename*=UTF-8''${encodeURIComponent(name)}`,
       });
       return res.end(csv);
+    }
+
+    if (p === '/api/update/check' && req.method === 'GET') {
+      try {
+        return sendJson(res, 200, await checkUpdate());
+      } catch (err) {
+        return sendJson(res, 502, { error: '检查更新失败：' + err.message });
+      }
+    }
+
+    if (p === '/api/update/pull' && req.method === 'POST') {
+      const body = await readBody(req).catch(() => ({}));
+      if (body.confirm !== true) return sendJson(res, 400, { error: '需要确认后才可拉取更新' });
+      if (currentRunId && runs.get(currentRunId)?.status === 'running') {
+        return sendJson(res, 409, { error: '正在挖掘线索，请等任务结束后再更新' });
+      }
+      let info;
+      try { info = await checkUpdate(); }
+      catch (err) { return sendJson(res, 502, { error: '检查更新失败：' + err.message }); }
+      if (info.upToDate === true) {
+        return sendJson(res, 200, { ok: true, alreadyUpToDate: true, update: info });
+      }
+      if (!info.clean) {
+        return sendJson(res, 409, {
+          error: '本地有未提交改动，为避免覆盖请先提交或暂存',
+          dirtyFiles: info.dirtyFiles,
+        });
+      }
+      try {
+        const out = await git(['pull', '--ff-only', 'origin', GITHUB_BRANCH], 30000);
+        sendJson(res, 200, {
+          ok: true, restarting: true,
+          output: out,
+          message: '已拉取最新代码，面板正在自动重启',
+        });
+        scheduleRestart(800);
+        return;
+      } catch (err) {
+        return sendJson(res, 500, { error: '拉取失败：' + err.message });
+      }
     }
 
     if (p === '/api/download' && req.method === 'GET') {

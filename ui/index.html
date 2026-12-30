@@ -50,7 +50,19 @@
     width: 38px; height: 38px; border-radius: 10px;
     background: linear-gradient(135deg, #2563eb, #7c3aed);
     color: #fff; display: grid; place-items: center; font-weight: 700; font-size: 18px;
+    text-decoration: none; flex-shrink: 0;
   }
+  .brand-mark:hover { filter: brightness(1.1); }
+  .ad-card {
+    display: block; margin-top: 12px; padding: 12px 14px;
+    border: 1px solid #c7d2fe; border-radius: 10px;
+    background: linear-gradient(135deg, #eef2ff, #f5f3ff);
+    color: var(--text); text-decoration: none;
+  }
+  .ad-card:hover { border-color: var(--primary); box-shadow: 0 2px 8px #2563eb1a; }
+  .ad-head { display: flex; align-items: center; gap: 7px; font-size: var(--fs-sm); font-weight: 650; }
+  .ad-tag { font-size: 11px; font-weight: 600; color: #fff; background: var(--primary); border-radius: 4px; padding: 1px 6px; }
+  .ad-body { font-size: var(--fs-xs); color: var(--muted); margin-top: 4px; }
   .brand h1 { margin: 0; font-size: var(--fs-lg); font-weight: 650; }
   .brand p { margin: 0; font-size: var(--fs-xs); color: var(--muted); }
   .status-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
@@ -62,6 +74,33 @@
   .pill.ok { background: #dcfce7; color: #15803d; }
   .pill.bad { background: #fee2e2; color: #b91c1c; }
   .dot { width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+  .update-btn {
+    border: 1px solid #bfdbfe; background: #eff6ff; color: #1d4ed8;
+    border-radius: 999px; padding: 5px 12px; font-size: var(--fs-xs);
+    font-weight: 600; cursor: pointer; font-family: inherit;
+  }
+  .update-btn:hover:not(:disabled) { background: #dbeafe; }
+  .update-btn:disabled { opacity: .6; cursor: wait; }
+  .update-notice {
+    width: 100%; display: flex; align-items: center; justify-content: space-between;
+    gap: 12px; flex-wrap: wrap; background: #fffbeb; border: 1px solid #fde68a;
+    border-radius: 10px; padding: 10px 14px; font-size: var(--fs-sm); color: #92400e;
+  }
+  .update-notice.hidden { display: none; }
+  .update-notice .notice-main { flex: 1; min-width: 260px; }
+  .update-notice .notice-title { font-weight: 700; }
+  .update-notice .notice-meta { font-size: var(--fs-xs); color: #a16207; margin-top: 2px; word-break: break-word; }
+  .update-notice .notice-warn { font-size: var(--fs-xs); color: #b91c1c; margin-top: 4px; }
+  .update-notice .notice-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .update-notice .btn-pull {
+    background: #d97706; color: #fff; border: none; border-radius: 7px;
+    padding: 7px 13px; font-size: var(--fs-xs); font-weight: 600; cursor: pointer; font-family: inherit;
+  }
+  .update-notice .btn-pull:hover:not(:disabled) { background: #b45309; }
+  .update-notice .btn-pull:disabled { opacity: .5; cursor: not-allowed; }
+  .update-notice .btn-link {
+    text-decoration: none; padding: 7px 12px; border-radius: 7px; font-size: var(--fs-xs);
+  }
 
   .layout {
     max-width: 1680px; margin: 0 auto; padding: 22px 26px 40px;
@@ -186,7 +225,8 @@
   .status-replied { background: #dcfce7; color: #15803d; border-color: #bbf7d0; }
   .status-quoted { background: #f3e8ff; color: #7e22ce; border-color: #e9d5ff; }
   .status-invalid { background: #f1f5f9; color: #64748b; border-color: #e2e8f0; }
-  .note-preview { font-size: var(--fs-xs); color: var(--muted); margin-top: 5px; max-width: 170px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .note-preview { font-size: var(--fs-xs); color: var(--muted); margin-top: 5px; max-width: 170px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; cursor: pointer; }
+  .note-preview:hover { color: var(--primary); }
   .note-editor { margin-top: 8px; display: flex; gap: 8px; align-items: flex-start; }
   .note-editor textarea { flex: 1; min-height: 60px; padding: 9px; border: 1px solid #d8e0ec; border-radius: 7px; font-family: inherit; font-size: var(--fs-sm); resize: vertical; }
   .cat-bar { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-bottom: 12px; }
@@ -212,13 +252,16 @@
     font-family: inherit; font-size: var(--fs-xs); font-weight: 600; padding: 5px 7px; border-radius: 6px;
     border: 1px solid #c7d2fe; background: #eef2ff; color: #3730a3; cursor: pointer; outline: none; max-width: 124px;
   }
-  .del-btn { border: none; background: none; color: #dc2626; font-size: var(--fs-xs); cursor: pointer; padding: 0; font-family: inherit; }
-  .del-btn:hover { text-decoration: underline; }
+  .del-btn { border: none; background: none; color: #94a3b8; font-size: var(--fs-xs); cursor: pointer; padding: 2px 0; font-family: inherit; }
+  .del-btn:hover { color: #dc2626; text-decoration: underline; }
+  .del-btn.confirming { color: #b91c1c; background: #fef2f2; border: 1px solid #fecaca; border-radius: 5px; font-weight: 700; padding: 4px 8px; text-decoration: none; }
   .done-btn { border: 1px solid #bbf7d0; background: #dcfce7; color: #15803d; border-radius: 5px; font-size: var(--fs-xs); font-weight: 600; cursor: pointer; padding: 4px 9px; font-family: inherit; white-space: nowrap; }
   .done-btn:hover { background: #bbf7d0; }
   .empty .empty-sub { font-size: var(--fs-sm); color: #94a3b8; margin-top: 6px; }
   .row-check { width: 16px; height: 16px; accent-color: var(--primary); cursor: pointer; }
-  .op-cell { display: flex; flex-direction: column; gap: 6px; align-items: flex-start; }
+  .op-cell { display: flex; flex-direction: column; gap: 10px; align-items: flex-start; }
+  .op-main { display: flex; flex-direction: column; gap: 8px; align-items: flex-start; }
+  .del-wrap { width: 100%; padding-top: 8px; border-top: 1px dashed #e2e8f0; }
   .empty { text-align: center; padding: 48px 20px; color: var(--muted); font-size: var(--fs-md); }
   .alert { border-radius: 9px; padding: 11px 14px; font-size: var(--fs-sm); margin-top: 12px; display: none; }
   .alert.show { display: block; }
@@ -284,18 +327,21 @@
   .suggest-filters .btn.active { border-color: var(--green); background: #dcfce7; color: #166534; }
   .suggest-group { font-size: var(--fs-xs); font-weight: 600; color: #166534; margin: 10px 0 2px; }
   footer { text-align: center; font-size: var(--fs-xs); color: var(--muted); padding: 0 20px 30px; }
+  footer a { color: var(--primary); text-decoration: none; }
+  footer a:hover { text-decoration: underline; }
 </style>
 </head>
 <body>
 <header>
   <div class="brand">
-    <div class="brand-mark">B2B</div>
+    <a class="brand-mark" href="https://www.okrvv.com" target="_blank" rel="noopener noreferrer" title="访问 okrvv.com">B2B</a>
     <div>
       <h1>B2B 买家挖掘 · 可视化面板</h1>
       <p>搜索海外潜在买家 → AI 意向评分 → 提取联系方式 → 导出开发线索</p>
     </div>
   </div>
   <div class="status-row" id="statusRow"></div>
+  <div class="update-notice hidden" id="updateNotice"></div>
 </header>
 
 <div class="layout">
@@ -357,6 +403,10 @@
     </div>
 
     <button class="btn btn-primary" id="runBtn">开始挖掘线索</button>
+    <a class="ad-card" href="https://www.okrvv.com" target="_blank" rel="noopener noreferrer">
+      <div class="ad-head"><span class="ad-tag">赞助</span><b>okrvv.com · 全球 B2B 采购与供应商平台</b></div>
+      <div class="ad-body">发布产品、对接海外买家与贸易商，让询盘主动找上门 →</div>
+    </a>
     <div class="run-status" id="runStatus">就绪，等待运行</div>
     <div class="progress" id="progress"><div></div></div>
     <div class="log-box" id="logBox" aria-label="运行日志"></div>
@@ -443,12 +493,21 @@
     </div>
   </div>
 </div>
-<footer>数据保存在本地 <span id="dirHint"></span> · 面板仅监听 127.0.0.1，外部无法访问</footer>
+<footer>数据保存在本地 <span id="dirHint"></span> · 面板仅监听 127.0.0.1，外部无法访问 · 微信：13480115176 · 技术支持 <a href="https://www.okrvv.cn" target="_blank" rel="noopener noreferrer">okrvv</a></footer>
 
 <script>
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let allLeads = [], filter = 'pending', expanded = new Set(), activeStream = null;
+let delConfirmTimer = null, delConfirmBtn = null;
+function resetDelConfirm(keepBtn) {
+  if (delConfirmTimer) { clearTimeout(delConfirmTimer); delConfirmTimer = null; }
+  if (delConfirmBtn && delConfirmBtn.isConnected && delConfirmBtn !== keepBtn) {
+    delConfirmBtn.classList.remove('confirming');
+    delConfirmBtn.textContent = '删除';
+  }
+  delConfirmBtn = null;
+}
 let suggestData = null, suggestBucket = 'all', suggestExpanded = false, savedProducts = '', savedProductsAt = '', savedKeywordSets = [];
 const BUCKET_TITLES = {
   reseller: '① 贸易商 / 进口商自述 · 主力',
@@ -724,9 +783,9 @@ async function loadConfig() {
       '<option value="auto">auto · 按 gl / hl 自动</option>';
     const d = c.googleDefaults || {};
     setSelectValue($('hl'), d.hl);
-    setSelectValue($('num'), d.num ? String(d.num) : '');
+    setSelectValue($('num'), d.num ? String(d.num) : '30');
   }
-  setSelectValue($('gl'), c.googleDefaults?.gl || 'PE');
+  setSelectValue($('gl'), c.googleDefaults?.gl || 'US');
   savedProducts = c.sellerProducts || '';
   savedProductsAt = c.sellerProductsUpdatedAt || '';
   savedKeywordSets = c.savedKeywordSets || [];
@@ -745,6 +804,8 @@ async function loadConfig() {
     `<span class="pill">并发 ${c.concurrency?.search || 3}/${c.concurrency?.fetch || 6}/${c.concurrency?.ai || 4}</span>`,
     `<span class="pill">每轮 SERP ≤ ${c.quota?.serpPerRun || 1} 次 · AI 复核联系方式</span>`,
     '<span class="pill">免费使用 · 本地用量统计</span>',
+    '<span class="pill" title="软件使用问题请联系微信 13480115176">微信 13480115176</span>',
+    '<button class="update-btn" id="checkUpdateBtn" title="检查 GitHub 仓库是否有新版本">⟳ 检查更新</button>',
   ].join('');
   await Promise.all([loadCache(), loadUsage()]);
   if (c.running) {
@@ -827,6 +888,8 @@ function renderBulkBar() {
 
 function render() {
   renderCategories();
+  const prodKw = ($('sellerProducts').value.trim() || savedProducts || '');
+  const linkedinKeyword = /^[\x00-\x7F]+$/.test(prodKw) ? prodKw : 'purchasing';
   const rows = visibleLeads();
   $('statusFilter').style.display = isPendingScope() ? 'none' : '';
   $('emptyBox').style.display = rows.length ? 'none' : 'block';
@@ -885,10 +948,10 @@ function render() {
       <td>${tags.join('') || '<span class="meta">—</span>'}</td>
       <td><select class="cat-select" data-id="${esc(l.id)}" title="归类">${catOptions}</select></td>
       <td><select class="status-select status-${esc(st)}" data-id="${esc(l.id)}">${statusOptions}</select>
-          ${l.note ? `<div class="note-preview" title="${esc(l.note)}">📝 ${esc(l.note)}</div>` : ''}</td>
-      <td><div class="op-cell">${isPendingScope() ? `<button class="done-btn" data-done="${esc(l.id)}">✓ 标为已联系</button>` : ''}
-          <button class="detail-btn" data-id="${esc(l.id)}">${open ? '收起' : '详情 / 备注'}</button>
-          <button class="del-btn" data-del="${esc(l.id)}">删除</button></div></td>
+          ${l.note ? `<div class="note-preview" data-id="${esc(l.id)}" title="点击展开详情与备注：${esc(l.note)}">📝 ${esc(l.note)}</div>` : ''}</td>
+      <td><div class="op-cell"><div class="op-main">${isPendingScope() ? `<button class="done-btn" data-done="${esc(l.id)}">✓ 标为已联系</button>` : ''}
+          <button class="detail-btn" data-id="${esc(l.id)}">${open ? '收起' : '详情 / 备注'}</button></div>
+          <div class="del-wrap"><button class="del-btn" data-del="${esc(l.id)}" title="删除需连点两次确认">删除</button></div></div></td>
     </tr>${detail}`;
   }).join('');
 }
@@ -1089,6 +1152,7 @@ $('tabs').addEventListener('click', e => {
   render();
 });
 $('leadsBody').addEventListener('click', async e => {
+  resetDelConfirm(e.target.closest('.del-btn.confirming'));
   const done = e.target.closest('.done-btn');
   if (done) {
     const id = done.dataset.done;
@@ -1109,6 +1173,15 @@ $('leadsBody').addEventListener('click', async e => {
   }
   const del = e.target.closest('.del-btn');
   if (del) {
+    if (!del.classList.contains('confirming')) {
+      resetDelConfirm(null);
+      del.classList.add('confirming');
+      del.textContent = '再点确认删除';
+      delConfirmBtn = del;
+      delConfirmTimer = setTimeout(() => resetDelConfirm(null), 5000);
+      return;
+    }
+    resetDelConfirm(null);
     const id = del.dataset.del;
     const lead = allLeads.find(l => l.id === id);
     const name = lead ? (lead.companyName && lead.companyName !== 'Unknown' ? lead.companyName : lead.title) : '此线索';
@@ -1168,7 +1241,7 @@ $('leadsBody').addEventListener('click', async e => {
     }
     return;
   }
-  const b = e.target.closest('.detail-btn');
+  const b = e.target.closest('.detail-btn, .note-preview');
   if (!b) return;
   const id = b.dataset.id;
   expanded.has(id) ? expanded.delete(id) : expanded.add(id);
@@ -1309,8 +1382,94 @@ $('bulkDeleteBtn').addEventListener('click', () => {
   bulkAction('delete');
 });
 
+// ── GitHub 版本更新检查（只提示，拉取需手动确认，不自动覆盖本地改动）──
+let checkingUpdate = false, updateTimer = null;
+
+function renderUpdateStatus(d) {
+  const notice = $('updateNotice');
+  if (!notice) return;
+  if (d.upToDate === true) {
+    notice.classList.add('hidden');
+    return;
+  }
+  const localDate = d.local?.date ? new Date(d.local.date).toLocaleString('zh-CN') : '';
+  const remoteDate = d.remote?.date ? new Date(d.remote.date).toLocaleString('zh-CN') : '';
+  const dirty = !d.clean;
+  const dirtyNames = (d.dirtyFiles || []).slice(0, 4).join('、');
+  notice.innerHTML = `
+    <div class="notice-main">
+      <div class="notice-title">GitHub 有新版本可更新 · ${esc(d.remote?.short || '')}</div>
+      <div class="notice-meta">远端：${esc(d.remote?.message || '查看提交详情')}${remoteDate ? ' · ' + esc(remoteDate) : ''} ｜ 本地：${esc(d.local?.short || '')}${localDate ? ' · ' + esc(localDate) : ''}</div>
+      ${dirty ? `<div class="notice-warn">本地有 ${(d.dirtyFiles || []).length} 个未提交改动（${esc(dirtyNames)}${(d.dirtyFiles || []).length > 4 ? '…' : ''}），请先提交或暂存后再拉取，避免覆盖。</div>` : ''}
+    </div>
+    <div class="notice-actions">
+      ${d.remote?.htmlUrl ? `<a class="btn-ghost btn-link" href="${esc(d.remote.htmlUrl)}" target="_blank" rel="noopener">查看提交</a>` : ''}
+      <button class="btn-pull" id="pullUpdateBtn" ${dirty ? 'disabled' : ''}>拉取并重启面板</button>
+    </div>`;
+  notice.classList.remove('hidden');
+}
+
+async function checkForUpdate(silent = false) {
+  if (checkingUpdate) return;
+  checkingUpdate = true;
+  const btn = $('checkUpdateBtn');
+  if (btn) { btn.disabled = true; btn.textContent = '⟳ 检查中...'; }
+  let justUpToDate = false;
+  try {
+    const r = await fetch('/api/update/check', { cache: 'no-store' });
+    const d = await r.json();
+    if (!r.ok) throw new Error(d.error || '检查失败');
+    justUpToDate = d.upToDate === true;
+    renderUpdateStatus(d);
+  } catch (err) {
+    if (!silent) showAlert('检查更新失败：' + err.message, 'err');
+  } finally {
+    checkingUpdate = false;
+    if (btn) {
+      btn.disabled = false;
+      if (!silent && justUpToDate) {
+        btn.textContent = '✓ 已是最新';
+        setTimeout(() => { if (!checkingUpdate) btn.textContent = '⟳ 检查更新'; }, 1800);
+      } else {
+        btn.textContent = '⟳ 检查更新';
+      }
+    }
+  }
+}
+
+// 后台每小时静默检查，仅发现新版本时弹出提示条，不常驻显示状态
+function setupUpdateAutoCheck() {
+  if (updateTimer) clearInterval(updateTimer);
+  updateTimer = setInterval(() => checkForUpdate(true), 60 * 60 * 1000);
+}
+
+$('statusRow').addEventListener('click', e => {
+  if (e.target.closest('#checkUpdateBtn')) checkForUpdate(false);
+});
+$('updateNotice').addEventListener('click', async e => {
+  const btn = e.target.closest('#pullUpdateBtn');
+  if (!btn) return;
+  if (!confirm('拉取 GitHub 最新代码并重启面板？\n\n只会更新已跟踪的源码文件，本地 .env 与 SQLite 线索库不受影响。')) return;
+  btn.disabled = true; btn.textContent = '拉取中...';
+  try {
+    const r = await fetch('/api/update/pull', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ confirm: true }),
+    });
+    const d = await r.json();
+    if (!r.ok) throw new Error(d.error || '拉取失败');
+    showAlert(d.alreadyUpToDate ? '已是最新版本，无需更新' : '更新成功，面板即将自动重启，请稍候…', 'ok');
+    if (d.restarting) setTimeout(() => location.reload(), 2500);
+    else renderUpdateStatus(d.update);
+  } catch (err) {
+    showAlert('拉取更新失败：' + err.message, 'err');
+    btn.disabled = false; btn.textContent = '拉取并重启面板';
+  }
+});
+
 syncSuggestToggle();
 Promise.all([loadConfig(), loadLeads()]);
+setTimeout(() => { checkForUpdate(true); setupUpdateAutoCheck(); }, 300);
 </script>
 </body>
 </html>
