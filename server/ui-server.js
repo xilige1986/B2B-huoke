@@ -99,12 +99,23 @@ async function checkUpdate() {
     remoteLatestCommit(),
     worktreeStatus().catch(e => ({ clean: false, files: [e.message], error: e.message })),
   ]);
+  let upToDate = local.sha && remote.sha ? local.sha === remote.sha : null;
+  let ahead = false;
+  // GitHub API 刚推送后可能短暂返回旧缓存提交；若远端 SHA 已是本地 HEAD 的祖先，说明本地才是最新
+  if (upToDate === false && local.sha && remote.sha) {
+    try {
+      await git(['merge-base', '--is-ancestor', remote.sha, 'HEAD'], 5000);
+      upToDate = true;
+      ahead = true;
+    } catch { /* 不是祖先，说明远端确有本地还没有的新提交 */ }
+  }
   return {
     repo: GITHUB_REPO,
     branch: GITHUB_BRANCH,
     local,
     remote,
-    upToDate: local.sha && remote.sha ? local.sha === remote.sha : null,
+    upToDate,
+    ahead,
     clean: wt.clean,
     dirtyFiles: wt.files || [],
     checkedAt: new Date().toISOString(),
