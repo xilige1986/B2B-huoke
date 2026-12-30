@@ -330,3 +330,18 @@
   - `npx tsc --noEmit`、服务端与前端语法检查通过；本机已签发并激活一年期授权
   - 错误机器码 / 篡改签名 / 过期授权 / 轮数上限均被拦截（402 或 400），恢复授权后正常
   - 缓存命中复跑记录 `run=1, serp=0, ai=2`（token 1811），`/api/usage/report` CSV 明细正确；面板 HTTP 200
+
+---
+
+## 第十二批：移除授权校验，保留免费使用与用量估算
+
+- [x] **12.1 移除全部 License 代码**
+  - 删除 `server/license.js`、`scripts/license-tool.js`、`config/license-public.key`，`package.json` 移除 `license` 脚本
+  - `server/ui-server.js` 移除授权网关与 `/api/license`、`/api/license/activate`，`/api/config` 不再返回 license 字段
+  - `src/index.ts`、`src/scripts/suggest-keywords.ts` 移除 `assertLicense()`，CLI 与关键词建议直接运行
+  - `.env` / `.env.example` 移除 `LICENSE_REQUIRED` 与密钥路径配置，仅保留成本估算单价
+- [x] **12.2 面板改为纯用量卡片**
+  - `ui/index.html` 移除授权胶囊、机器码复制与令牌激活表单；「用量与成本估算 · 近 30 天」展示挖掘轮数、SERP 调用、AI 调用、估算成本与 CSV 报告下载
+- [x] **12.3 保留用量统计并验收**
+  - `server/usage-store.js` 的 `usage_events` 与埋点不变；`/api/usage`、`/api/usage/report` 正常
+  - `npx tsc --noEmit`、服务端与前端语法检查通过；`/api/license` 返回 404，`/api/keyword-suggest` 无授权拦截正常返回，面板 HTTP 200；README 第 7 节同步

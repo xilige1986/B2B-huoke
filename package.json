@@ -6,8 +6,7 @@
   "scripts": {
     "hunt": "node --disable-warning=ExperimentalWarning -r ts-node/register src/index.ts",
     "dev": "node --disable-warning=ExperimentalWarning -r ts-node/register src/index.ts",
-    "ui": "node --disable-warning=ExperimentalWarning server/ui-server.js",
-    "license": "node --disable-warning=ExperimentalWarning scripts/license-tool.js"
+    "ui": "node --disable-warning=ExperimentalWarning server/ui-server.js"
   },
   "dependencies": {
     "@types/nodemailer": "^8.0.0",

@@ -231,20 +231,17 @@
   }
   .cache-box b { color: #334155; }
   .cache-box .btn { padding: 6px 11px; font-size: var(--fs-xs); }
-  .license-box {
+  .usage-box {
     margin-top: 12px; border: 1px solid var(--border); border-radius: 9px;
     padding: 12px 14px; background: #fff; font-size: var(--fs-xs); color: var(--muted);
   }
-  .license-box.invalid { border-color: #fecaca; background: #fef2f2; }
-  .license-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
-  .license-title { font-size: var(--fs-sm); font-weight: 650; color: #334155; }
-  .license-code { font-family: Consolas, "Courier New", monospace; color: #1e40af; background: #eff6ff; padding: 2px 7px; border-radius: 5px; cursor: pointer; }
-  .license-metrics { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 7px; margin-top: 10px; }
-  .license-metric { background: #f8fafc; border: 1px solid var(--border); border-radius: 7px; padding: 6px 8px; }
-  .license-metric b { display: block; color: #0f172a; font-size: var(--fs-sm); }
-  .license-activate { margin-top: 10px; display: flex; gap: 6px; flex-wrap: wrap; }
-  .license-activate input[type="text"] { flex: 1; min-width: 180px; padding: 7px 9px; font-size: var(--fs-xs); }
-  .license-box .btn { padding: 7px 10px; font-size: var(--fs-xs); }
+  .usage-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+  .usage-title { font-size: var(--fs-sm); font-weight: 650; color: #334155; }
+  .usage-metrics { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 7px; margin-top: 10px; }
+  .usage-metric { background: #f8fafc; border: 1px solid var(--border); border-radius: 7px; padding: 6px 8px; }
+  .usage-metric b { display: block; color: #0f172a; font-size: var(--fs-sm); }
+  .usage-actions { margin-top: 10px; display: flex; gap: 6px; flex-wrap: wrap; }
+  .usage-box .btn { padding: 7px 10px; font-size: var(--fs-xs); }
   .google-box { margin-top: 14px; padding: 13px 14px; border: 1px solid #dbeafe; background: #f8fbff; border-radius: 9px; }
   .google-box .gb-title { font-size: var(--fs-sm); font-weight: 650; color: #1e40af; margin-bottom: 10px; }
   .gp-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
@@ -364,7 +361,7 @@
     <div class="progress" id="progress"><div></div></div>
     <div class="log-box" id="logBox" aria-label="运行日志"></div>
     <div class="cache-box" id="cacheBox"><span>缓存统计加载中...</span></div>
-    <div class="license-box" id="licenseBox"><span>授权状态加载中...</span></div>
+    <div class="usage-box" id="usageBox"><span>用量统计加载中...</span></div>
   </div>
 
   <div>
@@ -516,59 +513,27 @@ async function clearCache() {
   }
 }
 
-const LICENSE_LABELS = {
-  active: '授权有效', unlicensed: '未激活授权', dev_mode: '开发模式',
-  expired: '授权已过期', machine_mismatch: '机器码不匹配', invalid_signature: '签名无效',
-  invalid_license: '授权无效', no_public_key: '缺少公钥',
-  run_limit_reached: '次数已用尽', clock_rollback: '时间异常',
-};
-let licenseInfo = null;
-
-function renderLicensePill(l) {
-  const pill = $('licensePill');
-  if (!pill || !l) return;
-  const cls = l.valid ? 'ok' : (l.status === 'dev_mode' ? '' : 'bad');
-  const days = l.valid && l.daysLeft != null ? ` · 剩 ${l.daysLeft} 天` : '';
-  pill.className = 'pill ' + cls;
-  pill.innerHTML = `<span class="dot"></span>${esc(LICENSE_LABELS[l.status] || l.status)}${days}`;
-}
-
-async function loadLicense() {
-  const box = $('licenseBox');
+async function loadUsage() {
+  const box = $('usageBox');
   try {
-    const [l, u] = await Promise.all([
-      fetch('/api/license').then(r => r.json()),
-      fetch('/api/usage?days=30').then(r => r.json()),
-    ]);
-    licenseInfo = l;
-    renderLicensePill(l);
+    const u = await fetch('/api/usage?days=30').then(r => r.json());
     const t = u.summary?.total || {};
-    const licenseLine = l.license
-      ? `${esc(l.license.customer || '')} · ${esc(String(l.license.expiresAt || '').slice(0, 10))} 到期 · 挖掘 ${l.runsUsed}${l.runLimit ? ' / ' + l.runLimit : ' 次（不限）'}`
-      : esc(l.reason || '');
-    box.className = 'license-box' + (l.valid || l.status === 'dev_mode' ? '' : ' invalid');
     box.innerHTML = `
-      <div class="license-top">
-        <span class="license-title">授权与用量 · ${esc(LICENSE_LABELS[l.status] || l.status)}</span>
-        <span class="license-code" id="copyMachineBtn" title="点击复制机器码，发给授权方签发 License">机器码 ${esc(l.machineCode || '')}</span>
+      <div class="usage-top">
+        <span class="usage-title">用量与成本估算 · 近 30 天</span>
+        <span>免费使用，无授权限制</span>
       </div>
-      <div style="margin-top:6px;line-height:1.5">${licenseLine}</div>
-      <div class="license-metrics">
-        <div class="license-metric"><b>${t.byType?.run || 0}</b>挖掘轮数</div>
-        <div class="license-metric"><b>${t.byType?.serp || 0}</b>SERP 调用</div>
-        <div class="license-metric"><b>${t.byType?.ai || 0}</b>AI 调用</div>
-        <div class="license-metric"><b>$${t.estimatedCostUsd ?? 0}</b>估算成本</div>
+      <div class="usage-metrics">
+        <div class="usage-metric"><b>${t.byType?.run || 0}</b>挖掘轮数</div>
+        <div class="usage-metric"><b>${t.byType?.serp || 0}</b>SERP 调用</div>
+        <div class="usage-metric"><b>${t.byType?.ai || 0}</b>AI 调用</div>
+        <div class="usage-metric"><b>$${t.estimatedCostUsd ?? 0}</b>估算成本</div>
       </div>
-      <div class="license-activate">
-        <button class="btn btn-ghost" id="toggleLicenseFormBtn" type="button">${l.valid ? '更换 License' : '激活 License'}</button>
-        <a class="btn btn-ghost" href="/api/usage/report?days=30" download>下载用量报告</a>
-      </div>
-      <div class="license-activate" id="licenseForm" style="display:${l.valid ? 'none' : 'flex'}">
-        <input type="text" id="licenseTokenInput" placeholder="粘贴 B2BLIC1... License 令牌" />
-        <button class="btn btn-primary" id="activateLicenseBtn" type="button">激活</button>
+      <div class="usage-actions">
+        <a class="btn btn-ghost" href="/api/usage/report?days=30" download>下载用量报告 CSV</a>
       </div>`;
   } catch (err) {
-    box.textContent = '授权与用量不可用：' + err.message;
+    box.textContent = '用量统计不可用：' + err.message;
   }
 }
 
@@ -734,7 +699,7 @@ async function requestKeywords(refresh = false) {
     upsertLocalKeywordSet({ ...d, products: $('sellerProducts').value.trim() || d.savedWithProducts || savedProducts });
     renderSuggestions({ ...d, products: $('sellerProducts').value.trim() || savedProducts });
     showAlert(`已生成 ${(d.keywords || []).length} 个买家自述型搜索词并存入 SQLite；默认显示第 1 条，点旁边「展开全部」查看其余`, 'ok');
-    loadLicense();
+    loadUsage();
   } catch (err) {
     $('suggestList').innerHTML = '';
     showAlert('AI 关键词建议失败：' + err.message, 'err');
@@ -779,10 +744,9 @@ async function loadConfig() {
     `<span class="pill">模型 ${esc(c.model || 'deepseek-flash')}</span>`,
     `<span class="pill">并发 ${c.concurrency?.search || 3}/${c.concurrency?.fetch || 6}/${c.concurrency?.ai || 4}</span>`,
     `<span class="pill">每轮 SERP ≤ ${c.quota?.serpPerRun || 1} 次 · AI 复核联系方式</span>`,
-    '<span class="pill" id="licensePill">授权检查中...</span>',
+    '<span class="pill">免费使用 · 本地用量统计</span>',
   ].join('');
-  renderLicensePill(c.license);
-  await Promise.all([loadCache(), loadLicense()]);
+  await Promise.all([loadCache(), loadUsage()]);
   if (c.running) {
     attachStream(c.running.runId);
     $('alert').className = 'alert show ok';
@@ -955,7 +919,7 @@ function attachStream(runId) {
       $('runStatus').textContent = '运行失败（退出码 ' + d.exitCode + '）';
       showAlert('任务异常结束，请查看左侧日志。', 'err');
     }
-    await Promise.all([loadLeads(), loadCache(), loadLicense()]);
+    await Promise.all([loadLeads(), loadCache(), loadUsage()]);
   });
   es.onerror = () => {
     if (activeStream === es) {
@@ -1237,7 +1201,7 @@ $('downloadBtn').addEventListener('click', async () => {
     a.remove();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
     showAlert(`已导出 ${count} 条线索（含当前状态、分类与备注）`, 'ok');
-    loadLicense();
+    loadUsage();
   } catch (err) {
     showAlert('导出失败：' + err.message, 'err');
   }
@@ -1343,37 +1307,6 @@ $('bulkDeleteBtn').addEventListener('click', () => {
   const n = selected.size;
   if (!confirm(`确定删除选中的 ${n} 条线索？此操作不可恢复。`)) return;
   bulkAction('delete');
-});
-
-$('licenseBox').addEventListener('click', async e => {
-  const id = e.target.id;
-  if (id === 'copyMachineBtn' && licenseInfo) {
-    const code = licenseInfo.machineCode || '';
-    try {
-      await navigator.clipboard.writeText(code);
-      showAlert('机器码已复制：' + code, 'ok');
-    } catch {
-      showAlert('机器码：' + code, 'ok');
-    }
-  } else if (id === 'toggleLicenseFormBtn') {
-    const form = $('licenseForm');
-    if (form) form.style.display = form.style.display === 'none' ? 'flex' : 'none';
-  } else if (id === 'activateLicenseBtn') {
-    const token = ($('licenseTokenInput')?.value || '').trim();
-    if (!token) return showAlert('请先粘贴 B2BLIC1... License 令牌', 'err');
-    try {
-      const r = await fetch('/api/license/activate', {
-        method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ token }),
-      });
-      const d = await r.json();
-      if (!r.ok) throw new Error(d.reason || d.error || '激活失败');
-      showAlert(`License 激活成功：${d.license?.customer || ''}，${String(d.license?.expiresAt || '').slice(0, 10)} 到期`, 'ok');
-      await loadLicense();
-    } catch (err) {
-      showAlert('激活失败：' + err.message, 'err');
-    }
-  }
 });
 
 syncSuggestToggle();

@@ -2,8 +2,6 @@ import dotenv from 'dotenv';
 dotenv.config();
 
 // eslint-disable-next-line @typescript-eslint/no-var-requires
-const license = require('../server/license') as { assertLicense: () => { license: any } };
-// eslint-disable-next-line @typescript-eslint/no-var-requires
 const usageStore = require('../server/usage-store') as {
   recordUsage: (entry: Record<string, unknown>) => void;
 };
@@ -75,12 +73,6 @@ function parseArgs() {
 }
 
 async function main() {
-  try {
-    license.assertLicense();
-  } catch (err: any) {
-    logger.error(String(err?.message || err));
-    process.exit(1);
-  }
   const cliOpts = parseArgs();
   if (cliOpts.industry) process.env.INDUSTRY = cliOpts.industry;
   const industry = getIndustry();

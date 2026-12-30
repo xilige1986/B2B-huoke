@@ -5,7 +5,7 @@
 - **纯本地运行**：面板、线索库、缓存都在自己电脑上；API Key 只存本地 `.env`，不会上传
 - **额度友好**：每轮挖掘仅消耗 **1 次** Google SERP 查询（命中缓存为 0 次），后期判断交给 AI
 - **产品驱动**：中文输入产品、可选关键词输出语言；产品资料与对应关键词一起保存到 SQLite，下次直接选用
-- **授权与用量**：Ed25519 离线 License（机器码绑定 / 到期 / 轮数上限）+ SQLite 用量明细与 CSV 报告
+- **免费使用与用量统计**：无授权限制；SQLite 记录每轮挖掘、SERP、AI token 与估算成本，可导出 CSV 报告
 
 ---
 
@@ -47,9 +47,7 @@ cp .env.example .env          # Windows PowerShell: copy .env.example .env
 npm run ui
 ```
 
-浏览器打开 **http://127.0.0.1:3456** 即可使用，全程无需命令行操作。按 `Ctrl+C` 关闭面板，不影响已保存的线索数据。
-
-> 默认开启本地授权校验（`LICENSE_REQUIRED=true`）。首次打开请按第 7 节激活 License：把面板左栏「授权与用量」中显示的机器码发给授权方，收到 `B2BLIC1...` 令牌后粘贴激活即可；自用或本地开发调试可在 `.env` 临时设 `LICENSE_REQUIRED=false`。
+浏览器打开 **http://127.0.0.1:3456** 即可使用，免费无授权限制，全程无需命令行操作。按 `Ctrl+C` 关闭面板，不影响已保存的线索数据。
 
 ---
 
@@ -174,57 +172,21 @@ npm run hunt -- --keyword "LED bulb importer" --gl PE --hl en --num 10 --score 5
 | `MAIL_MIN_SCORE` | `7` | 生成开发信的最低意向分 |
 | `PORT` | `3456` | 面板端口 |
 | `EXPORT_DIR` | `~/Desktop/矿机客户线索` | 旧版 CLI 自动导出目录（面板导出走浏览器下载） |
-| `LICENSE_REQUIRED` | `true` | 是否启用本地授权校验（仅开发调试设 `false`） |
-| `LICENSE_PUBLIC_KEY_PATH` | `config/license-public.key` | 验签公钥路径 |
-| `LICENSE_PRIVATE_KEY_PATH` | `data/license-private.key` | 签发私钥路径（仅授权方） |
 | `SERP_UNIT_COST_USD` | `0.001` | 用量报告中的单次 SERP 成本估算 |
 
 `sellerProducts` 等产品资料以 SQLite 为准，`.env` 的 `SELLER_PRODUCTS` 仅作首次回退。
 
 ---
 
-## 7. 本地授权与用量统计
+## 7. 用量统计与成本估算
 
-采用 **本地授权 + 用户自带 API Key（BYOK）** 模式：搜索与 AI 的 Key 由客户自己填在自己的 `.env`，软件通过 Ed25519 离线签名的 License 控制使用权限；所有用量写入本地 SQLite，可随时导出报告。
+软件**免费使用、无授权限制**；搜索与 AI 的 Key 由自己填写在本地 `.env`（BYOK）。所有调用量写入本地 SQLite 的 `usage_events` 表，方便核算自己的 API 消耗。
 
-### 客户如何激活
+记录类型：`run`（挖掘轮数）、`serp`（SERP 调用，区分 Serper / SerpApi）、`ai`（DeepSeek 调用与输入/输出 token）、`keyword`（关键词生成）、`export`（CSV 导出行数）。**缓存命中不产生付费事件**，另记 `cacheSaved`（缓存节省次数）。
 
-1. 打开面板，在左栏「**授权与用量**」点击蓝色机器码（如 `B2B-5649-3531-F3BA-5244`）复制
-2. 把机器码发给授权方，获取 `B2BLIC1...` 格式的 License 令牌
-3. 点「**激活 License**」，粘贴令牌后点「**激活**」；成功后顶部状态胶囊变为「授权有效 · 剩 N 天」
-
-授权校验覆盖面板「开始挖掘线索」「AI 建议关键词」以及 CLI 入口；线索查看、跟进与导出不受授权状态限制。校验包含：Ed25519 签名、绑定机器码、到期时间、可选轮数上限、系统时间回拨保护。
-
-### 授权方如何签发
-
-私钥只保留在授权方本机 `data/license-private.key`（已 `.gitignore` 排除），公钥 `config/license-public.key` 随软件分发。
-
-```bash
-# 首次初始化密钥对（只需一次；--force 会轮换密钥并使旧 License 失效）
-npm run license -- init
-
-# 给指定机器签一年期授权
-npm run license -- create --customer "Acme Trading" --email "buyer@acme.com" --machine B2B-XXXX-XXXX-XXXX-XXXX --days 365
-
-# 签 500 轮次数包，或不绑定机器的通用授权（--any）
-npm run license -- create --customer "Acme" --run-limit 500 --machine B2B-XXXX-XXXX-XXXX-XXXX
-npm run license -- create --customer "演示授权" --days 30 --any
-
-# 本机直接激活 / 查看状态与用量 / 导出用量报告
-npm run license -- install "<B2BLIC1...>"
-npm run license -- status
-npm run license -- report --days 30 --output usage.csv
-```
-
-> 注意：本地授权属于**离线校验**，能防篡改令牌、防过期与跨机复用，但无法阻止拿到源码的人自行改代码绕过。如需按量强控额度、云计费与防绕过，需要把上游 API Key 与记账迁到云端网关。
-
-### 用量统计
-
-SQLite 新增 `usage_events` 表，按真实发生记录：`run`（挖掘轮数）、`serp`（SERP 调用，区分 Serper / SerpApi）、`ai`（DeepSeek 调用与输入/输出 token）、`keyword`（关键词生成）、`export`（CSV 导出行数）；**缓存命中不产生付费事件**，并记录 `cacheSaved`（缓存节省次数）。
-
-- 面板「授权与用量」实时显示挖掘轮数、SERP 调用、AI 调用与按公开单价估算的成本
-- 点「**下载用量报告**」导出近 30 天明细 CSV（时间、类型、服务商、数量、Token、缓存节省、明细）
-- 接口：`GET /api/license`、`POST /api/license/activate`、`GET /api/usage?days=30`、`GET /api/usage/report?days=30`
+- 面板左栏「**用量与成本估算**」实时显示近 30 天的挖掘轮数、SERP 调用、AI 调用与估算成本
+- 点「**下载用量报告 CSV**」导出明细（时间、类型、服务商、数量、Token、缓存节省、明细）
+- 接口：`GET /api/usage?days=30`、`GET /api/usage/report?days=30`
 - 成本估算单价可在 `.env` 用 `SERP_UNIT_COST_USD`、`DEEPSEEK_INPUT_COST_PER_MTOK_USD`、`DEEPSEEK_OUTPUT_COST_PER_MTOK_USD` 调整
 
 ---
@@ -235,9 +197,7 @@ SQLite 新增 `usage_events` 表，按真实发生记录：`run`（挖掘轮数�
 ui/index.html                 可视化面板（前端）
 server/ui-server.js           本地 Web 服务与 SSE 实时日志
 server/lead-store.js          SQLite 线索库读写（leads / categories / meta）
-server/license.js             Ed25519 离线授权校验与机器指纹
 server/usage-store.js         SQLite 用量事件与统计报告
-scripts/license-tool.js       授权方签发 / 激活 / 用量查询工具
 src/index.ts                  CLI 入口
 src/workflows/hunting.ts      挖掘主流程
 src/skills/search/google.ts   Serper / SerpApi 适配与额度回退
@@ -246,9 +206,7 @@ src/skills/extractors/        邮箱/电话/WhatsApp 清洗
 src/skills/email/             开发信生成
 src/core/                     缓存、并发、Google 参数、产品资料
 config/google-countries.json  41 国 gl ↔ 市场名映射
-config/license-public.key     授权公钥（随软件分发）
 data/leads.sqlite             本地线索库与用量事件（不入库）
-data/license-private.key      授权方私钥（仅签发端，绝不入库）
 data/cache/                   本地缓存（不入库）
 ```
 
@@ -270,9 +228,6 @@ A：为保持面板简洁，默认展示首条推荐，点其右侧「展开全�
 
 **Q：改了产品资料但评分/开发信没跟上？**  
 A：确认已点「保存产品资料」并看到「✓ 已保存到 SQLite」提示；保存后新运行即按新产品执行。
-
-**Q：更换电脑或重装系统后 License 失效？**  
-A：机器码由硬件特征与本地标识生成，换机后会变化；把新机器码发给授权方重新签发即可。
 
 **Q：用量报告里的估算成本准吗？**  
 A：按可配置价目（默认 Serper $0.001/次、DeepSeek flash 入 $0.15/百万 token、出 $0.6/百万 token）估算，仅作内部核算参考，实际扣费以服务商账单为准。
