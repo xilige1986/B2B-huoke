@@ -1,0 +1,1277 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>B2B 买家挖掘 · 可视化面板</title>
+<style>
+  :root {
+    --bg: #f5f7fb;
+    --card: #ffffff;
+    --border: #e5eaf2;
+    --text: #1e293b;
+    --muted: #64748b;
+    --primary: #2563eb;
+    --primary-hover: #1d4ed8;
+    --soft: #eff6ff;
+    --red: #dc2626;
+    --orange: #ea580c;
+    --yellow: #ca8a04;
+    --green: #16a34a;
+    /* 统一字号阶梯，想整体再放大/缩小只改这里 */
+    --fs-xl: 30px;   /* 统计大数 */
+    --fs-lg: 19px;   /* 主标题 */
+    --fs-md: 16px;   /* 正文与表格 */
+    --fs-sm: 14px;   /* 表单、按钮、标签 */
+    --fs-xs: 12.5px; /* 辅助说明、次级控件 */
+    --fs-mono: 12.5px; /* 日志与 URL */
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    font-size: var(--fs-md);
+    line-height: 1.55;
+  }
+  header {
+    background: var(--card);
+    border-bottom: 1px solid var(--border);
+    padding: 16px 26px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    flex-wrap: wrap;
+  }
+  .brand { display: flex; align-items: center; gap: 12px; }
+  .brand-mark {
+    width: 38px; height: 38px; border-radius: 10px;
+    background: linear-gradient(135deg, #2563eb, #7c3aed);
+    color: #fff; display: grid; place-items: center; font-weight: 700; font-size: 18px;
+  }
+  .brand h1 { margin: 0; font-size: var(--fs-lg); font-weight: 650; }
+  .brand p { margin: 0; font-size: var(--fs-xs); color: var(--muted); }
+  .status-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .pill {
+    display: inline-flex; align-items: center; gap: 6px;
+    padding: 5px 12px; border-radius: 999px; font-size: var(--fs-xs);
+    background: #f1f5f9; color: var(--muted);
+  }
+  .pill.ok { background: #dcfce7; color: #15803d; }
+  .pill.bad { background: #fee2e2; color: #b91c1c; }
+  .dot { width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+
+  .layout {
+    max-width: 1680px; margin: 0 auto; padding: 22px 26px 40px;
+    display: grid; grid-template-columns: 400px minmax(0, 1fr); gap: 22px;
+    align-items: start;
+  }
+  @media (max-width: 1080px) { .layout { grid-template-columns: 1fr; } }
+  .card {
+    background: var(--card); border: 1px solid var(--border);
+    border-radius: 14px; padding: 20px;
+    box-shadow: 0 1px 3px rgba(15, 23, 42, .04);
+  }
+  .card h2 { margin: 0 0 14px; font-size: 17px; font-weight: 650; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .card h2 .sub { font-size: var(--fs-xs); font-weight: 400; color: var(--muted); }
+
+  label { display: block; font-size: var(--fs-sm); font-weight: 600; color: #475569; margin: 15px 0 7px; }
+  label:first-of-type { margin-top: 0; }
+  input[type="text"], select {
+    width: 100%; padding: 10px 12px; border: 1px solid #d8e0ec; border-radius: 8px;
+    font-size: var(--fs-sm); color: var(--text); background: #fff; outline: none;
+  }
+  input[type="text"]:focus, select:focus { border-color: var(--primary); box-shadow: 0 0 0 3px #2563eb1a; }
+  .hint { font-size: var(--fs-xs); color: var(--muted); margin-top: 6px; }
+  .score-row { display: flex; align-items: center; gap: 10px; }
+  .score-row input[type="range"] { flex: 1; accent-color: var(--primary); }
+  .score-val {
+    min-width: 38px; text-align: center; font-weight: 700; font-size: 17px;
+    color: var(--primary); background: var(--soft); border-radius: 8px; padding: 3px 7px;
+  }
+  .btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: 7px;
+    padding: 11px 17px; border-radius: 9px; border: none; cursor: pointer;
+    font-size: var(--fs-sm); font-weight: 600; font-family: inherit;
+  }
+  .btn-primary { width: 100%; background: var(--primary); color: #fff; margin-top: 18px; font-size: 16px; padding: 12px 18px; }
+  .btn-primary:hover:not(:disabled) { background: var(--primary-hover); }
+  .btn-primary:disabled { opacity: .6; cursor: not-allowed; }
+  .btn-ghost { background: #f1f5f9; color: #334155; border: 1px solid var(--border); }
+  .btn-ghost:hover { background: #e2e8f0; }
+
+  .run-status { margin-top: 14px; font-size: var(--fs-sm); color: var(--muted); }
+  .progress { height: 5px; border-radius: 99px; background: #e2e8f0; overflow: hidden; margin-top: 8px; display: none; }
+  .progress.on { display: block; }
+  .progress > div { height: 100%; width: 35%; background: linear-gradient(90deg, #2563eb, #7c3aed); border-radius: 99px; animation: slide 1.4s ease-in-out infinite; }
+  @keyframes slide { 0% { transform: translateX(-100%); } 100% { transform: translateX(320%); } }
+
+  .log-box {
+    margin-top: 12px; background: #0f172a; color: #cbd5e1; border-radius: 10px;
+    padding: 11px 13px; height: 250px; overflow-y: auto;
+    font-family: Consolas, "Courier New", monospace; font-size: var(--fs-mono); line-height: 1.6;
+  }
+  .log-line { white-space: pre-wrap; word-break: break-all; }
+  .log-line .t { color: #64748b; margin-right: 6px; }
+  .log-line.warn { color: #fbbf24; }
+  .log-line.error { color: #f87171; }
+  .log-line.done { color: #4ade80; }
+
+  .stats { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px; margin-bottom: 16px; }
+  @media (max-width: 1080px) { .stats { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+  @media (max-width: 700px) { .stats { grid-template-columns: repeat(2, 1fr); } }
+  .stat { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 15px 18px; }
+  .stat .k { font-size: var(--fs-sm); color: var(--muted); }
+  .stat .v { font-size: var(--fs-xl); font-weight: 700; margin-top: 2px; letter-spacing: -.5px; }
+  .stat.c1 .v { color: var(--primary); }
+  .stat.c2 .v { color: var(--orange); }
+  .stat.c3 .v { color: var(--green); }
+  .stat.c4 .v { color: var(--red); }
+
+  .toolbar { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-bottom: 14px; }
+  .toolbar input[type="text"] { max-width: 280px; }
+  .tabs { display: flex; gap: 4px; background: #f1f5f9; padding: 4px; border-radius: 9px; flex-wrap: wrap; }
+  .tab { border: none; background: transparent; padding: 8px 13px; border-radius: 7px; font-size: var(--fs-sm); cursor: pointer; color: #475569; font-family: inherit; }
+  .tab.active { background: #fff; color: var(--primary); font-weight: 650; box-shadow: 0 1px 2px #0000000d; }
+  .tab-n { display: inline-block; margin-left: 4px; font-size: var(--fs-xs); font-weight: 600; padding: 0 6px; border-radius: 999px; background: #e2e8f0; color: #475569; }
+  .tab.active .tab-n { background: var(--soft); color: var(--primary); }
+  .toolbar .spacer { flex: 1; }
+  .toolbar select { width: auto; max-width: 230px; }
+
+  .table-wrap { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; font-size: var(--fs-md); }
+  th, td { text-align: left; padding: 12px 11px; border-bottom: 1px solid #eef2f7; vertical-align: top; }
+  th { font-size: var(--fs-xs); text-transform: uppercase; letter-spacing: .03em; color: var(--muted); font-weight: 600; background: #fafbfd; white-space: nowrap; }
+  tbody tr:hover { background: #f8faff; }
+  .score-badge {
+    display: inline-block; min-width: 36px; text-align: center; border-radius: 7px;
+    padding: 4px 8px; font-weight: 700; color: #fff; font-size: var(--fs-md);
+  }
+  .lv-极高 { background: var(--red); } .lv-高 { background: var(--orange); }
+  .lv-中 { background: var(--yellow); } .lv-低 { background: var(--green); }
+  .title-link { color: #0f172a; font-weight: 600; text-decoration: none; display: block; max-width: 320px; }
+  .title-link:hover { color: var(--primary); text-decoration: underline; }
+  .meta { font-size: var(--fs-xs); color: var(--muted); margin-top: 4px; }
+  .tag {
+    display: inline-block; padding: 3px 9px; border-radius: 5px; font-size: var(--fs-xs);
+    background: #f1f5f9; color: #475569; margin: 2px 3px 2px 0;
+  }
+  .tag.hot { background: #fee2e2; color: #b91c1c; }
+  .tag.contact { background: #dcfce7; color: #15803d; }
+  .contact-line { font-size: var(--fs-sm); margin-top: 4px; word-break: break-all; }
+  .contact-line a { color: var(--primary); text-decoration: none; }
+  .contact-line a:hover { text-decoration: underline; }
+  .wa-btn {
+    display: inline-block; background: #dcfce7; color: #15803d; border-radius: 6px;
+    padding: 3px 9px; font-size: var(--fs-xs); font-weight: 600; text-decoration: none; margin-right: 4px;
+  }
+  .detail-btn { border: none; background: none; color: var(--primary); font-size: var(--fs-sm); cursor: pointer; padding: 0; font-family: inherit; }
+  .detail-row td { background: #f8faff; padding: 14px 18px; }
+  .detail-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(270px, 1fr)); gap: 12px; font-size: var(--fs-sm); }
+  .detail-grid div { background: #fff; border: 1px solid var(--border); border-radius: 8px; padding: 12px 14px; }
+  .detail-grid b { display: block; color: #475569; margin-bottom: 5px; }
+  .email-draft { background: #f8fafc; border: 1px solid var(--border); border-radius: 8px; padding: 12px 14px; }
+  .email-subject { font-weight: 600; color: #0f172a; margin-bottom: 8px; }
+  .email-draft pre { margin: 0 0 10px; white-space: pre-wrap; word-break: break-word; font-family: inherit; font-size: var(--fs-sm); color: #334155; }
+  .copy-btn { padding: 6px 12px; font-size: var(--fs-xs); }
+  .detail-btn { white-space: nowrap; }
+  .status-select {
+    font-family: inherit; font-size: var(--fs-xs); font-weight: 600; padding: 5px 7px; border-radius: 6px;
+    border: 1px solid var(--border); cursor: pointer; outline: none; width: 106px;
+  }
+  .status-new { background: #eff6ff; color: #1d4ed8; border-color: #bfdbfe; }
+  .status-contacted { background: #fef3c7; color: #b45309; border-color: #fde68a; }
+  .status-replied { background: #dcfce7; color: #15803d; border-color: #bbf7d0; }
+  .status-quoted { background: #f3e8ff; color: #7e22ce; border-color: #e9d5ff; }
+  .status-invalid { background: #f1f5f9; color: #64748b; border-color: #e2e8f0; }
+  .note-preview { font-size: var(--fs-xs); color: var(--muted); margin-top: 5px; max-width: 170px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .note-editor { margin-top: 8px; display: flex; gap: 8px; align-items: flex-start; }
+  .note-editor textarea { flex: 1; min-height: 60px; padding: 9px; border: 1px solid #d8e0ec; border-radius: 7px; font-family: inherit; font-size: var(--fs-sm); resize: vertical; }
+  .cat-bar { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-bottom: 12px; }
+  .cat-tabs { display: flex; gap: 5px; flex-wrap: wrap; }
+  .cat-tab {
+    border: 1px solid var(--border); background: #fff; color: #475569; border-radius: 999px;
+    padding: 6px 13px; font-size: var(--fs-xs); cursor: pointer; font-family: inherit;
+  }
+  .cat-tab.active { background: var(--primary); color: #fff; border-color: var(--primary); font-weight: 600; }
+  .cat-manage { display: flex; gap: 6px; align-items: center; }
+  .cat-manage input[type="text"] { width: 140px; padding: 6px 9px; font-size: var(--fs-xs); }
+  .cat-manage .btn { padding: 7px 11px; font-size: var(--fs-xs); }
+  .bulk-bar {
+    display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+    background: #eff6ff; border: 1px solid #bfdbfe; border-radius: 9px;
+    padding: 10px 13px; margin-bottom: 12px; font-size: var(--fs-sm); color: #1e40af;
+  }
+  .bulk-bar select { width: auto; padding: 6px 9px; font-size: var(--fs-xs); }
+  .bulk-bar .btn { padding: 7px 12px; font-size: var(--fs-xs); }
+  .btn-danger { background: #fee2e2; color: #b91c1c; border: 1px solid #fecaca; }
+  .btn-danger:hover { background: #fecaca; }
+  .cat-select {
+    font-family: inherit; font-size: var(--fs-xs); font-weight: 600; padding: 5px 7px; border-radius: 6px;
+    border: 1px solid #c7d2fe; background: #eef2ff; color: #3730a3; cursor: pointer; outline: none; max-width: 124px;
+  }
+  .del-btn { border: none; background: none; color: #dc2626; font-size: var(--fs-xs); cursor: pointer; padding: 0; font-family: inherit; }
+  .del-btn:hover { text-decoration: underline; }
+  .done-btn { border: 1px solid #bbf7d0; background: #dcfce7; color: #15803d; border-radius: 5px; font-size: var(--fs-xs); font-weight: 600; cursor: pointer; padding: 4px 9px; font-family: inherit; white-space: nowrap; }
+  .done-btn:hover { background: #bbf7d0; }
+  .empty .empty-sub { font-size: var(--fs-sm); color: #94a3b8; margin-top: 6px; }
+  .row-check { width: 16px; height: 16px; accent-color: var(--primary); cursor: pointer; }
+  .op-cell { display: flex; flex-direction: column; gap: 6px; align-items: flex-start; }
+  .empty { text-align: center; padding: 48px 20px; color: var(--muted); font-size: var(--fs-md); }
+  .alert { border-radius: 9px; padding: 11px 14px; font-size: var(--fs-sm); margin-top: 12px; display: none; }
+  .alert.show { display: block; }
+  .alert.err { background: #fee2e2; color: #b91c1c; }
+  .alert.ok { background: #dcfce7; color: #15803d; }
+  .cache-box {
+    margin-top: 12px; border: 1px solid var(--border); border-radius: 9px;
+    padding: 10px 12px; background: #f8fafc; font-size: var(--fs-xs); color: var(--muted);
+    display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap;
+  }
+  .cache-box b { color: #334155; }
+  .cache-box .btn { padding: 6px 11px; font-size: var(--fs-xs); }
+  .google-box { margin-top: 14px; padding: 13px 14px; border: 1px solid #dbeafe; background: #f8fbff; border-radius: 9px; }
+  .google-box .gb-title { font-size: var(--fs-sm); font-weight: 650; color: #1e40af; margin-bottom: 10px; }
+  .gp-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+  .gp-grid label { margin: 0 0 5px; font-size: var(--fs-xs); }
+  .gp-grid select { padding: 8px 8px; font-size: var(--fs-xs); }
+  .url-preview {
+    margin-top: 10px; padding: 9px 11px; border-radius: 6px; background: #0f172a; color: #93c5fd;
+    font-family: Consolas, "Courier New", monospace; font-size: var(--fs-mono); line-height: 1.5;
+    word-break: break-all;
+  }
+  .gp-hint { font-size: var(--fs-xs); color: var(--muted); margin-top: 8px; line-height: 1.5; }
+  .ai-box { margin-top: 14px; padding: 13px 14px; border: 1px solid #cdebdc; background: #f6fcf9; border-radius: 9px; }
+  .ai-box .gb-title { font-size: var(--fs-sm); font-weight: 650; color: #15803d; margin-bottom: 9px; }
+  .suggest-row { display: flex; align-items: stretch; gap: 6px; }
+  .suggest-row .suggest-item { flex: 1; min-width: 0; }
+  .suggest-toggle { flex: 0 0 auto; align-self: center; padding: 6px 9px; font-size: var(--fs-xs); white-space: nowrap; }
+  #suggestPanel.collapsed .suggest-filters,
+  #suggestPanel.collapsed #suggestRest { display: none; }
+  .ai-box label { margin: 0 0 5px; font-size: var(--fs-xs); }
+  .ai-row { display: grid; grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr); gap: 8px; align-items: end; }
+  .ai-row label { margin: 0 0 5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .ai-row input[type="text"], .ai-row select { padding: 8px 9px; font-size: var(--fs-xs); }
+  .ai-actions { display: flex; gap: 6px; margin-top: 9px; flex-wrap: wrap; align-items: center; }
+  .ai-actions .btn { padding: 7px 9px; font-size: var(--fs-xs); }
+  .ai-primary-row .btn { width: 100%; padding: 9px 12px; font-size: var(--fs-sm); }
+  .ai-box .preset-label { margin: 0; white-space: nowrap; font-weight: 600; color: #475569; }
+  .ai-actions .preset-select { width: auto; flex: 1; min-width: 90px; padding: 7px 8px; font-size: var(--fs-xs); }
+  .save-hint { font-size: var(--fs-xs); color: var(--muted); margin-top: 7px; line-height: 1.45; }
+  .save-hint.ok { color: #15803d; font-weight: 600; }
+  .save-hint.err { color: #b91c1c; font-weight: 600; }
+  .save-hint.dirty { color: #b45309; }
+  .suggest-list { display: flex; flex-direction: column; gap: 6px; margin-top: 10px; }
+  .suggest-item { width: 100%; text-align: left; border: 1px solid #cdebdc; background: #fff; border-radius: 7px; padding: 8px 10px; cursor: pointer; font-family: inherit; }
+  .suggest-item:hover { border-color: var(--green); background: #f0fdf4; }
+  .suggest-q { font-size: var(--fs-xs); color: var(--text); line-height: 1.45; word-break: break-word; }
+  .suggest-meta { display: flex; gap: 7px; margin-top: 4px; font-size: 12px; color: var(--muted); }
+  .suggest-tag { background: #dcfce7; color: #166534; padding: 1px 6px; border-radius: 4px; }
+  .suggest-filters { display: flex; gap: 5px; flex-wrap: wrap; margin-top: 8px; }
+  .suggest-filters .btn { padding: 5px 9px; font-size: var(--fs-xs); }
+  .suggest-filters .btn.active { border-color: var(--green); background: #dcfce7; color: #166534; }
+  .suggest-group { font-size: var(--fs-xs); font-weight: 600; color: #166534; margin: 10px 0 2px; }
+  footer { text-align: center; font-size: var(--fs-xs); color: var(--muted); padding: 0 20px 30px; }
+</style>
+</head>
+<body>
+<header>
+  <div class="brand">
+    <div class="brand-mark">B2B</div>
+    <div>
+      <h1>B2B 买家挖掘 · 可视化面板</h1>
+      <p>搜索海外潜在买家 → AI 意向评分 → 提取联系方式 → 导出开发线索</p>
+    </div>
+  </div>
+  <div class="status-row" id="statusRow"></div>
+</header>
+
+<div class="layout">
+  <div class="card">
+    <h2>运行控制台 <span class="sub">本地运行，无需命令行</span></h2>
+    <div class="alert" id="alert"></div>
+
+    <div class="ai-box">
+      <div class="gb-title">AI 关键词建议 · 按买家在网页上的自述文案生成</div>
+      <div class="ai-row">
+        <div>
+          <label for="sellerProducts" title="支持中文，分号分隔；AI 据此建议关键词与开发信">我们销售的产品</label>
+          <input id="sellerProducts" type="text" placeholder="例如：PE600x900 颚式破碎机；球磨机" />
+        </div>
+        <div>
+          <label for="suggestLang" title="默认英文，产品词自动翻译；支持西/葡/德/法/中等多种语言">AI 建议输出语言</label>
+          <select id="suggestLang"></select>
+        </div>
+      </div>
+      <div class="ai-actions ai-primary-row">
+        <button class="btn btn-primary" id="suggestBtn">AI 建议关键词</button>
+      </div>
+      <div class="ai-actions">
+        <label class="preset-label" for="savedProductSelect" title="选择即切换为当前产品，并自动带出对应的关键词建议">已存产品</label>
+        <select id="savedProductSelect" class="preset-select" title="选择即切换为当前产品，并自动带出对应的关键词建议"></select>
+        <button class="btn btn-ghost" id="refreshSuggestBtn" title="忽略缓存重新生成">换一批</button>
+        <button class="btn btn-ghost" id="saveProductsBtn" title="保存到 SQLite，下次打开自动回填，同时用于评分与开发信">保存产品资料</button>
+      </div>
+      <div class="save-hint" id="saveProductsHint"></div>
+      <div id="suggestPanel">
+        <div class="suggest-filters" id="suggestFilters">
+          <button class="btn btn-ghost active" type="button" data-bucket="all">全部</button>
+          <button class="btn btn-ghost" type="button" data-bucket="reseller">贸易商 / 进口商</button>
+          <button class="btn btn-ghost" type="button" data-bucket="purchase">招标 / 求购</button>
+          <button class="btn btn-ghost" type="button" data-bucket="enduser">终端选型</button>
+        </div>
+        <div class="suggest-list" id="suggestList"></div>
+      </div>
+    </div>
+
+    <label for="keyword">q · 搜索关键词</label>
+    <input id="keyword" type="text" placeholder="可直接填写，或从上方 AI 建议中点选一条" />
+
+    <div class="google-box">
+      <div class="gb-title">Google 标准 URL 参数</div>
+      <div class="gp-grid">
+        <div><label for="gl">gl · 目标国家</label><select id="gl"></select></div>
+        <div><label for="hl">hl · 界面语言</label><select id="hl"></select></div>
+        <div><label for="num">num · 结果条数</label><select id="num"></select></div>
+      </div>
+      <div class="url-preview" id="urlPreview"></div>
+      <div class="gp-hint" id="gpHint">gl 即目标市场，q 按原词搜索；num 为结果条数，不是页数。</div>
+    </div>
+
+    <label for="score">最低意向分（0–10，越低线索越多）</label>
+    <div class="score-row">
+      <input id="score" type="range" min="0" max="10" value="5" />
+      <span class="score-val" id="scoreVal">5</span>
+    </div>
+
+    <button class="btn btn-primary" id="runBtn">开始挖掘线索</button>
+    <div class="run-status" id="runStatus">就绪，等待运行</div>
+    <div class="progress" id="progress"><div></div></div>
+    <div class="log-box" id="logBox" aria-label="运行日志"></div>
+    <div class="cache-box" id="cacheBox"><span>缓存统计加载中...</span></div>
+  </div>
+
+  <div>
+    <div class="stats">
+      <div class="stat c1"><div class="k">待跟进</div><div class="v" id="sPending">0</div><div class="meta">累计 <span id="sTotal">0</span> 条</div></div>
+      <div class="stat c2"><div class="k">高意向 (7+)</div><div class="v" id="sHigh">0</div></div>
+      <div class="stat c3"><div class="k">有联系方式</div><div class="v" id="sContact">0</div></div>
+      <div class="stat c4"><div class="k">价格询盘</div><div class="v" id="sPrice">0</div></div>
+      <div class="stat c1"><div class="k">已跟进</div><div class="v" id="sFollowed">0</div></div>
+    </div>
+
+    <div class="card">
+      <h2>线索库 <span class="sub" id="lastUpdated"></span> <span class="sub">· SQLite · 标记跟进状态或归类为「已归档」后自动移出「待跟进」</span></h2>
+      <div class="cat-bar">
+        <div class="cat-tabs" id="catTabs"></div>
+        <div class="cat-manage">
+          <input id="newCategory" type="text" placeholder="新分类名" maxlength="30" />
+          <button class="btn btn-ghost" id="addCatBtn">+ 分类</button>
+          <button class="btn btn-ghost" id="delCatBtn">删除分类</button>
+        </div>
+      </div>
+      <div class="bulk-bar" id="bulkBar" style="display:none">
+        <b id="bulkCount">已选 0 条</b>
+        <select id="bulkCategory" title="批量归类"></select>
+        <button class="btn btn-ghost" id="bulkCatBtn">批量归类</button>
+        <select id="bulkStatus" title="批量改状态">
+          <option value="new">新线索</option>
+          <option value="contacted">已联系</option>
+          <option value="replied">已回复</option>
+          <option value="quoted">报价中</option>
+          <option value="invalid">无效</option>
+        </select>
+        <button class="btn btn-ghost" id="bulkStatusBtn">改状态</button>
+        <button class="btn btn-danger" id="bulkDeleteBtn">删除所选</button>
+        <button class="btn btn-ghost" id="bulkClearBtn">取消选择</button>
+      </div>
+      <div class="toolbar">
+        <div class="tabs" id="tabs">
+          <button class="tab active" data-filter="pending">待跟进<span class="tab-n" id="nPending">0</span></button>
+          <button class="tab" data-filter="high">高意向</button>
+          <button class="tab" data-filter="contact">有联系方式</button>
+          <button class="tab" data-filter="price">价格询盘</button>
+          <button class="tab" data-filter="followed">已跟进<span class="tab-n" id="nFollowed">0</span></button>
+          <button class="tab" data-filter="archived">已归档<span class="tab-n" id="nArchived">0</span></button>
+          <button class="tab" data-filter="all">全部记录<span class="tab-n" id="nAll">0</span></button>
+        </div>
+        <input id="search" type="text" placeholder="搜索公司、国家、需求、邮箱..." />
+        <select id="statusFilter" title="按跟进状态筛选" style="display:none">
+          <option value="all">全部状态</option>
+          <option value="new">新线索</option>
+          <option value="contacted">已联系</option>
+          <option value="replied">已回复</option>
+          <option value="quoted">报价中</option>
+          <option value="invalid">无效</option>
+        </select>
+        <div class="spacer"></div>
+        <select id="exportScope" title="选择导出范围">
+          <option value="view">导出当前列表</option>
+          <option value="all">导出全部线索</option>
+          <option value="ids">仅导出已勾选</option>
+        </select>
+        <button class="btn btn-ghost" id="downloadBtn">导出 CSV</button>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th><input type="checkbox" id="selectAll" title="全选当前列表" /></th>
+              <th>分数</th><th>线索 / 需求</th><th>市场</th><th>联系方式</th><th>标记</th><th>归类</th><th>状态 / 跟进</th><th>操作</th>
+            </tr>
+          </thead>
+          <tbody id="leadsBody"></tbody>
+        </table>
+      </div>
+      <div class="empty" id="emptyBox" style="display:none">
+        <div id="emptyTitle">暂无待跟进线索</div>
+        <div class="empty-sub" id="emptySub">在左侧填写关键词并点击「开始挖掘线索」即可。</div>
+      </div>
+    </div>
+  </div>
+</div>
+<footer>数据保存在本地 <span id="dirHint"></span> · 面板仅监听 127.0.0.1，外部无法访问</footer>
+
+<script>
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let allLeads = [], filter = 'pending', expanded = new Set(), activeStream = null;
+let suggestData = null, suggestBucket = 'all', suggestExpanded = false, savedProducts = '', savedProductsAt = '', savedKeywordSets = [];
+const BUCKET_TITLES = {
+  reseller: '① 贸易商 / 进口商自述 · 主力',
+  purchase: '② 明确采购 / 招标文书',
+  enduser: '③ 终端使用 / 选型讨论',
+};
+let googleOptions = null;
+let categories = [], categoryFilter = 'all', selected = new Set();
+const STATUS_LABELS = { new: '新线索', contacted: '已联系', replied: '已回复', quoted: '报价中', invalid: '无效' };
+const ARCHIVE_CATEGORY = '已归档';
+const PENDING_FILTERS = new Set(['pending', 'high', 'contact', 'price']);
+const isPendingScope = () => PENDING_FILTERS.has(filter);
+const isArchived = l => (l.category || '未分类') === ARCHIVE_CATEGORY;
+
+function showAlert(msg, type) {
+  const el = $('alert');
+  el.textContent = msg;
+  el.className = 'alert show ' + (type || 'err');
+  if (type === 'ok') setTimeout(() => el.classList.remove('show'), 6000);
+}
+
+function addLog(text) {
+  const box = $('logBox');
+  const line = document.createElement('div');
+  line.className = 'log-line';
+  const lower = text.toLowerCase();
+  if (lower.includes('error') || lower.includes('失败')) line.classList.add('error');
+  else if (lower.includes('warn')) line.classList.add('warn');
+  else if (lower.includes('done') || lower.includes('导出')) line.classList.add('done');
+  const t = document.createElement('span');
+  t.className = 't';
+  t.textContent = new Date().toLocaleTimeString('zh-CN', { hour12: false });
+  line.appendChild(t);
+  line.appendChild(document.createTextNode(text));
+  box.appendChild(line);
+  while (box.children.length > 400) box.removeChild(box.firstChild);
+  box.scrollTop = box.scrollHeight;
+}
+
+async function loadCache() {
+  try {
+    const c = await (await fetch('/api/cache')).json();
+    const ns = c.namespaces || {};
+    const bits = Object.entries(ns).map(([k, v]) => `${k} ${v.valid}`).join(' · ');
+    $('cacheBox').innerHTML = `<span><b>本地缓存</b> ${c.enabled ? c.totalFiles + ' 项（有效 ' + Object.values(ns).reduce((a, v) => a + v.valid, 0) + '）' : '已禁用'} · TTL ${c.ttlHours}h<br>${bits}</span>
+      <button class="btn btn-ghost" id="clearCacheBtn">清空缓存</button>`;
+    $('clearCacheBtn').addEventListener('click', clearCache);
+  } catch {
+    $('cacheBox').textContent = '缓存统计不可用';
+  }
+}
+
+async function clearCache() {
+  try {
+    const r = await fetch('/api/cache/clear', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
+    const d = await r.json();
+    if (!r.ok) throw new Error(d.error || '清空失败');
+    await loadCache();
+    showAlert(`已清空 ${d.removed} 项缓存，下次运行将重新请求 API`, 'ok');
+  } catch (err) {
+    showAlert('清空缓存失败：' + err.message, 'err');
+  }
+}
+
+function setSelectValue(sel, value) {
+  if (!value) return;
+  const has = [...sel.options].some(o => o.value === value);
+  if (!has) {
+    const opt = document.createElement('option');
+    opt.value = value;
+    opt.textContent = value;
+    sel.appendChild(opt);
+  }
+  sel.value = value;
+}
+
+function updateUrlPreview() {
+  const q = ($('keyword').value || '').trim() || 'your+query';
+  const gl = $('gl').value;
+  const hl = $('hl').value;
+  const num = $('num').value;
+  const parts = [`https://www.google.com/search?q=${encodeURIComponent(q).replace(/%20/g, '+')}`];
+  if (gl) parts.push(`gl=${encodeURIComponent(gl)}`);
+  if (hl) parts.push(`hl=${encodeURIComponent(hl)}`);
+  if (num) parts.push(`num=${encodeURIComponent(num)}`);
+  $('urlPreview').textContent = parts.join('&');
+  const market = gl ? googleOptions?.glToMarket?.[gl] : '';
+  const zh = gl ? (googleOptions?.countries || []).find(c => c.code === gl)?.zh : '';
+  $('gpHint').textContent = gl
+    ? `gl=${gl} 即目标市场：${market || gl}${zh ? '（' + zh + '）' : ''}；q 按原词搜索，num 为结果条数。`
+    : '请选定 gl 目标国家；num 为结果条数，不是页数。';
+}
+
+function renderPresetSelect(presets, current) {
+  const sel = $('savedProductSelect');
+  const list = (presets || []).filter(Boolean);
+  sel.innerHTML = list.length
+    ? list.map(p => `<option value="${esc(p)}">${esc(p)}</option>`).join('')
+    : '<option value="">暂无已保存产品</option>';
+  if (current && list.includes(current)) sel.value = current;
+}
+
+function renderSaveHint(mode, text, at) {
+  const el = $('saveProductsHint');
+  el.className = 'save-hint' + (mode ? ' ' + mode : '');
+  const time = at ? ' · ' + String(at).slice(11, 19) : '';
+  if (mode === 'dirty') {
+    el.textContent = '输入框有未保存的修改，点「保存产品资料」写入 SQLite' + time;
+  } else if (mode === 'ok') {
+    el.textContent = '✓ 已保存到 SQLite' + time + '，下次任务自动沿用';
+  } else if (mode === 'err') {
+    el.textContent = '保存失败：' + (text || '请重试');
+  } else {
+    el.textContent = savedProducts
+      ? `SQLite 已存产品：${savedProducts}${time}`
+      : '尚未保存产品资料；保存后下次任务自动沿用';
+  }
+}
+
+function syncSuggestToggle() {
+  const btn = $('toggleSuggestBtn');
+  if (btn) {
+    const count = (suggestData && suggestData.keywords || []).length;
+    btn.textContent = suggestExpanded ? '收起 ▴' : `展开全部${count ? ` (${count})` : ''} ▾`;
+    btn.setAttribute('aria-expanded', String(suggestExpanded));
+    btn.setAttribute('aria-controls', 'suggestRest');
+  }
+  $('suggestPanel').classList.toggle('collapsed', !suggestExpanded);
+}
+
+function setSuggestExpanded(v) {
+  suggestExpanded = !!v;
+  syncSuggestToggle();
+}
+
+function renderSuggestions(data, restored = false) {
+  const box = $('suggestList');
+  const list = (data && data.keywords) || [];
+  suggestData = data;
+  if (!list.length) { box.innerHTML = ''; syncSuggestToggle(); return; }
+  const hint = data.source === 'industry' ? '（未填产品，按通用采购词）' : '';
+  const prefix = restored ? '已恢复上次保存的 ' : '已生成并保存到 SQLite · ';
+  const langNotice = data.langNotice ? esc(data.langNotice) : '';
+  const shown = suggestBucket === 'all' ? list : list.filter(k => k.bucket === suggestBucket);
+  const order = ['reseller', 'purchase', 'enduser'];
+  const ordered = order.flatMap(bucket => shown.filter(k => k.bucket === bucket));
+  if (!ordered.length) { box.innerHTML = ''; syncSuggestToggle(); return; }
+  const first = ordered[0];
+  const itemHtml = k => `
+      <button class="suggest-item" type="button" data-q="${esc(k.q)}" title="预期召回：${esc(k.pageType || '买家自述页')}；点击填入 q">
+        <div class="suggest-q">${esc(k.q)}</div>
+        <div class="suggest-meta"><span class="suggest-tag">${esc(k.intent || '买家自述')}</span><span>${esc(k.pageType || '买家自述页')}</span><span>${esc(k.lang || '')}</span></div>
+      </button>`;
+  const sections = order.map(bucket => {
+    const items = ordered.filter(k => k.bucket === bucket && k !== first);
+    if (!items.length) return '';
+    return `<div class="suggest-group">${esc(BUCKET_TITLES[bucket] || bucket)}</div>` + items.map(itemHtml).join('');
+  }).join('');
+  box.innerHTML = `<div class="gp-hint" style="margin:2px 0 2px">${prefix}${esc(data.language || '')} 买家自述型搜索词${hint}，点击任一填入 q：${langNotice}</div>`
+    + `<div class="suggest-row">${itemHtml(first)}`
+    + `<button class="btn btn-ghost suggest-toggle" id="toggleSuggestBtn" type="button" title="展开或收起其余关键词建议">展开全部 ▾</button></div>`
+    + `<div id="suggestRest">${sections}</div>`;
+  syncSuggestToggle();
+}
+
+function upsertLocalKeywordSet(data) {
+  if (!data || !Array.isArray(data.keywords) || !data.keywords.length) return;
+  if (Array.isArray(data.savedKeywordSets)) savedKeywordSets = data.savedKeywordSets;
+  const products = data.products || savedProducts;
+  const lang = data.lang || $('suggestLang').value || 'en';
+  if (!products) return;
+  const entry = { ...data, products, lang };
+  savedKeywordSets = savedKeywordSets
+    .filter(x => !(x.products === products && (x.lang || 'en') === lang))
+    .concat([entry]);
+}
+
+function findLocalKeywordSet(products, lang) {
+  const clean = String(products || '').trim();
+  if (!clean) return null;
+  const list = savedKeywordSets.filter(x => x.products === clean);
+  if (!list.length) return null;
+  const wanted = String(lang || 'en').trim();
+  return list.find(x => (x.lang || 'en') === wanted) || list[0] || null;
+}
+
+/** 选择 / 切换已保存产品时，连带恢复该产品上次生成的关键词建议 */
+function applySavedKeywords(products, opts = {}) {
+  const lang = $('suggestLang').value || 'en';
+  const set = findLocalKeywordSet(products, lang);
+  if (set) {
+    const otherLang = (set.lang || 'en') !== lang;
+    const langNotice = otherLang ? `（当前所选输出语言暂无保存记录，先展示 ${set.lang || 'en'} 的历史建议，点「AI 建议关键词」可生成新语言）` : '';
+    renderSuggestions({ ...set, restored: true, langNotice }, true);
+    if (opts.alert) showAlert(`已带出「${products}」上次保存的 ${(set.keywords || []).length} 个关键词，点击任一即可填入 q`, 'ok');
+    return true;
+  }
+  suggestData = null;
+  syncSuggestToggle();
+  $('suggestList').innerHTML = '<div class="gp-hint">这套产品资料还没有保存过关键词建议，点「AI 建议关键词」生成后会与产品一起存入 SQLite，下次切换直接带出。</div>';
+  if (opts.alert) showAlert('已切换产品资料「' + products + '」；尚未有对应关键词，点「AI 建议关键词」生成后会自动保存', 'ok');
+  return false;
+}
+
+async function requestKeywords(refresh = false) {
+  const btn = $('suggestBtn');
+  btn.disabled = true;
+  btn.textContent = 'AI 生成中...';
+  $('suggestList').innerHTML = '<div class="gp-hint">正在按买家自述文案（贸易商 / 招标 / 终端三类页面）生成搜索词…</div>';
+  try {
+    const r = await fetch('/api/keyword-suggest', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        products: $('sellerProducts').value.trim(),
+        gl: $('gl').value,
+        hl: $('hl').value,
+        lang: $('suggestLang').value || 'en',
+        refresh,
+      }),
+    });
+    const d = await r.json();
+    if (!r.ok) throw new Error(d.error || '生成失败');
+    upsertLocalKeywordSet({ ...d, products: $('sellerProducts').value.trim() || d.savedWithProducts || savedProducts });
+    renderSuggestions({ ...d, products: $('sellerProducts').value.trim() || savedProducts });
+    showAlert(`已生成 ${(d.keywords || []).length} 个买家自述型搜索词并存入 SQLite；默认显示第 1 条，点旁边「展开全部」查看其余`, 'ok');
+  } catch (err) {
+    $('suggestList').innerHTML = '';
+    showAlert('AI 关键词建议失败：' + err.message, 'err');
+  } finally {
+    btn.disabled = false;
+    btn.textContent = 'AI 建议关键词';
+  }
+}
+
+async function loadConfig() {
+  const r = await fetch('/api/config');
+  const c = await r.json();
+  googleOptions = c.googleOptions || null;
+  if (googleOptions) {
+    $('gl').innerHTML = googleOptions.countries
+      .map(x => `<option value="${esc(x.code)}">${esc(x.name)}</option>`).join('');
+    $('hl').innerHTML = '<option value="">auto · 按市场自动</option>' +
+      googleOptions.languages.map(x => `<option value="${esc(x.code)}">${esc(x.name)}</option>`).join('');
+    $('num').innerHTML = googleOptions.nums.map(n => `<option value="${n}">${n} 条</option>`).join('');
+    $('suggestLang').innerHTML = '<option value="en">英语 (en) · 默认</option>' +
+      googleOptions.languages.filter(x => x.code !== 'en').map(x => `<option value="${esc(x.code)}">${esc(x.name)}</option>`).join('') +
+      '<option value="auto">auto · 按 gl / hl 自动</option>';
+    const d = c.googleDefaults || {};
+    setSelectValue($('hl'), d.hl);
+    setSelectValue($('num'), d.num ? String(d.num) : '');
+  }
+  setSelectValue($('gl'), c.googleDefaults?.gl || 'PE');
+  savedProducts = c.sellerProducts || '';
+  savedProductsAt = c.sellerProductsUpdatedAt || '';
+  savedKeywordSets = c.savedKeywordSets || [];
+  $('sellerProducts').value = savedProducts;
+  renderPresetSelect(c.sellerProductPresets || [], savedProducts);
+  renderSaveHint('');
+  applySavedKeywords(savedProducts);
+  updateUrlPreview();
+  $('score').value = c.minScore ?? 5;
+  $('scoreVal').textContent = $('score').value;
+  $('dirHint').textContent = `SQLite: ${c.dbPath || 'data/leads.sqlite'}（默认不自动生成 CSV，可在右侧按需导出）`;
+  $('statusRow').innerHTML = [
+    `<span class="pill ${c.serperReady || c.serpApiReady ? 'ok' : 'bad'}"><span class="dot"></span>搜索 API ${c.serperReady ? 'Serper 就绪' : c.serpApiReady ? 'SerpApi 就绪' : '未配置'}</span>`,
+    `<span class="pill ${c.deepseekReady ? 'ok' : 'bad'}"><span class="dot"></span>DeepSeek ${c.deepseekReady ? '就绪' : '未配置'}</span>`,
+    `<span class="pill">模型 ${esc(c.model || 'deepseek-flash')}</span>`,
+    `<span class="pill">并发 ${c.concurrency?.search || 3}/${c.concurrency?.fetch || 6}/${c.concurrency?.ai || 4}</span>`,
+    `<span class="pill">每轮 SERP ≤ ${c.quota?.serpPerRun || 1} 次 · AI 复核联系方式</span>`,
+  ].join('');
+  await loadCache();
+  if (c.running) {
+    attachStream(c.running.runId);
+    $('alert').className = 'alert show ok';
+    $('alert').textContent = '检测到已有一个任务正在运行，正在连接实时日志...';
+  }
+}
+
+async function loadLeads() {
+  const r = await fetch('/api/leads');
+  const d = await r.json();
+  allLeads = d.leads || [];
+  categories = d.categories || ['未分类'];
+  const active = allLeads.filter(l => !isArchived(l));
+  const pendingLeads = active.filter(l => (l.status || 'new') === 'new');
+  const pending = pendingLeads.length;
+  const followed = active.length - pending;
+  const archived = allLeads.length - active.length;
+  $('sPending').textContent = pending;
+  $('sTotal').textContent = allLeads.length;
+  $('sHigh').textContent = pendingLeads.filter(l => l.aiScore >= 7).length;
+  $('sContact').textContent = pendingLeads.filter(l => l.hasContact).length;
+  $('sPrice').textContent = pendingLeads.filter(l => l.isPriceInquiry).length;
+  $('sFollowed').textContent = followed;
+  $('nPending').textContent = pending;
+  $('nFollowed').textContent = followed;
+  $('nArchived').textContent = archived;
+  $('nAll').textContent = allLeads.length;
+  $('lastUpdated').textContent = d.lastUpdated ? '更新于 ' + new Date(d.lastUpdated).toLocaleString('zh-CN') : '';
+  const ids = new Set(allLeads.map(l => l.id));
+  for (const id of [...selected]) if (!ids.has(id)) selected.delete(id);
+  renderCategories();
+  render();
+}
+
+// 当前跟进视图范围：已归档分类独立；其余视图排除已归档，待跟进组再看 status=new
+function scopeLeads() {
+  if (filter === 'archived') return allLeads.filter(isArchived);
+  const active = allLeads.filter(l => !isArchived(l));
+  if (isPendingScope()) return active.filter(l => (l.status || 'new') === 'new');
+  if (filter === 'followed') return active.filter(l => (l.status || 'new') !== 'new');
+  return allLeads;
+}
+
+function visibleLeads() {
+  const q = $('search').value.trim().toLowerCase();
+  const st = $('statusFilter').value;
+  return scopeLeads().filter(l => {
+    if (filter === 'high' && l.aiScore < 7) return false;
+    if (filter === 'contact' && !l.hasContact) return false;
+    if (filter === 'price' && !l.isPriceInquiry) return false;
+    if (!isPendingScope() && st !== 'all' && (l.status || 'new') !== st) return false;
+    if (categoryFilter !== 'all' && (l.category || '未分类') !== categoryFilter) return false;
+    if (!q) return true;
+    return [l.companyName, l.title, l.country, l.market, l.productMatch, l.needsIdentified,
+      l.emails, l.phones, l.category, l.note, l.snippet].join(' ').toLowerCase().includes(q);
+  });
+}
+
+function renderCategories() {
+  const scope = scopeLeads();
+  const shownCats = categories.filter(c => filter === 'all' || c !== ARCHIVE_CATEGORY);
+  const tabs = [{ key: 'all', label: '全部', count: scope.length },
+    ...shownCats.map(c => ({ key: c, label: c, count: scope.filter(l => (l.category || '未分类') === c).length }))];
+  $('catTabs').innerHTML = tabs.map(t =>
+    `<button class="cat-tab ${categoryFilter === t.key ? 'active' : ''}" data-cat="${esc(t.key)}">${esc(t.label)} ${t.count}</button>`
+  ).join('');
+  if (categoryFilter !== 'all' && !shownCats.includes(categoryFilter)) categoryFilter = 'all';
+  $('bulkCategory').innerHTML = categories.map(c => `<option value="${esc(c)}">${esc(c)}</option>`).join('');
+  $('delCatBtn').disabled = ['all', '未分类', ARCHIVE_CATEGORY].includes(categoryFilter);
+  $('delCatBtn').style.opacity = $('delCatBtn').disabled ? '.45' : '1';
+}
+
+function renderBulkBar() {
+  const n = selected.size;
+  $('bulkBar').style.display = n ? 'flex' : 'none';
+  $('bulkCount').textContent = `已选 ${n} 条`;
+}
+
+function render() {
+  renderCategories();
+  const rows = visibleLeads();
+  $('statusFilter').style.display = isPendingScope() ? 'none' : '';
+  $('emptyBox').style.display = rows.length ? 'none' : 'block';
+  $('emptyTitle').textContent = isPendingScope() ? '待跟进线索已处理完毕'
+    : filter === 'archived' ? '还没有归档线索' : '当前视图没有线索';
+  $('emptySub').textContent = isPendingScope()
+    ? '已处理或已归档的线索可在「已跟进」「已归档」「全部记录」查看，也可在左侧启动新一轮挖掘。'
+    : filter === 'archived'
+      ? '把线索归类为「已归档」后，它会从待跟进列表移出并出现在这里。'
+      : '换个筛选条件，或在左侧填写关键词并点击「开始挖掘线索」。';
+  $('selectAll').checked = rows.length > 0 && rows.every(l => selected.has(l.id));
+  $('selectAll').indeterminate = rows.some(l => selected.has(l.id)) && !$('selectAll').checked;
+  renderBulkBar();
+  $('leadsBody').innerHTML = rows.map(l => {
+    const comp = l.companyName && l.companyName !== 'Unknown' ? l.companyName : (l.title || '未命名线索');
+    const tags = [];
+    if (l.isPriceInquiry) tags.push('<span class="tag hot">🔥 价格询盘</span>');
+    if (['distributor','dealer','reseller','trader'].includes(l.companyType)) tags.push('<span class="tag">⭐ 经销商</span>');
+    if (l.hasContact) tags.push('<span class="tag contact">📧 有联系方式</span>');
+    if (l.seenCount > 1) tags.push(`<span class="tag">出现 ${l.seenCount} 次</span>`);
+    let contact = '';
+    if (l.emails) contact += `<div class="contact-line">✉ ${esc(l.emails.split(/[;|]/)[0].trim())}</div>`;
+    if (l.whatsappLinks?.length) contact += l.whatsappLinks.slice(0, 2)
+      .map(u => `<a class="wa-btn" href="${esc(u)}" target="_blank" rel="noopener">💬 WhatsApp</a>`).join('');
+    if (l.phones && !l.whatsappLinks?.length) contact += `<div class="contact-line">☎ ${esc(l.phones.split(/[;|]/)[0].trim())}</div>`;
+    const open = expanded.has(l.id);
+    const st = l.status || 'new';
+    const statusOptions = Object.entries(STATUS_LABELS)
+      .map(([k, v]) => `<option value="${k}" ${k === st ? 'selected' : ''}>${v}</option>`).join('');
+    const noteBox = `<div style="grid-column:1/-1"><b>跟进备注</b>
+      <div class="note-editor"><textarea id="note-${esc(l.id)}" placeholder="记录沟通情况、报价、下次跟进时间...">${esc(l.note || '')}</textarea>
+      <button class="btn btn-ghost save-note" data-id="${esc(l.id)}">保存备注</button></div></div>`;
+    const cat = l.category || '未分类';
+    const catOptions = categories.map(c => `<option value="${esc(c)}" ${c === cat ? 'selected' : ''}>${esc(c)}</option>`).join('');
+    const detail = open ? `<tr class="detail-row"><td colspan="9"><div class="detail-grid">
+      <div><b>开发建议</b>${esc(l.suggestedApproach || '—')}</div>
+      <div><b>意向原因</b>${esc(l.intentReason || '—')}</div>
+      <div><b>设备需求 / 匹配产品</b>${esc(l.productMatch || l.needsIdentified || '—')}</div>
+      <div><b>摘要</b>${esc(l.snippet || l.fullTextPreview || '—')}<br>
+        ${l.url ? `<a href="${esc(l.url)}" target="_blank" rel="noopener">打开来源页面 ↗</a>` : ''}
+        ${l.companyName && l.companyName !== 'Unknown' ? ` · <a href="https://www.linkedin.com/search/results/people/?keywords=${encodeURIComponent((l.companyName + ' ' + linkedinKeyword).trim())}" target="_blank" rel="noopener">LinkedIn 找决策人 ↗</a>` : ''}
+      </div>
+      ${l.emailBody ? `<div style="grid-column:1/-1"><b>开发信草稿${l.emailLanguage ? '（' + esc(l.emailLanguage.toUpperCase()) + '）' : ''}</b>
+        <div class="email-draft"><div class="email-subject">主题：${esc(l.emailSubject || '—')}</div>
+        <pre id="draft-${esc(l.id)}">${esc(l.emailBody)}</pre>
+        <button class="btn btn-ghost copy-btn" data-copy="draft-${esc(l.id)}">复制开发信</button></div></div>` : ''}
+      ${noteBox}
+    </div></td></tr>` : '';
+    return `<tr>
+      <td><input type="checkbox" class="row-check" data-id="${esc(l.id)}" ${selected.has(l.id) ? 'checked' : ''} /></td>
+      <td><span class="score-badge lv-${esc(l.level)}">${l.totalScore}</span><div class="meta">AI ${l.aiScore} / 规 ${l.ruleScore}</div></td>
+      <td><a class="title-link" href="${esc(l.url || '#')}" target="_blank" rel="noopener">${esc(comp)}</a>
+          <div class="meta">${esc((l.productMatch || l.needsIdentified || '').slice(0, 110))}</div></td>
+      <td>${esc(l.country || '未知')}<div class="meta">${esc((l.markets || []).join(', '))}</div></td>
+      <td>${contact || '<span class="meta">—</span>'}</td>
+      <td>${tags.join('') || '<span class="meta">—</span>'}</td>
+      <td><select class="cat-select" data-id="${esc(l.id)}" title="归类">${catOptions}</select></td>
+      <td><select class="status-select status-${esc(st)}" data-id="${esc(l.id)}">${statusOptions}</select>
+          ${l.note ? `<div class="note-preview" title="${esc(l.note)}">📝 ${esc(l.note)}</div>` : ''}</td>
+      <td><div class="op-cell">${isPendingScope() ? `<button class="done-btn" data-done="${esc(l.id)}">✓ 标为已联系</button>` : ''}
+          <button class="detail-btn" data-id="${esc(l.id)}">${open ? '收起' : '详情 / 备注'}</button>
+          <button class="del-btn" data-del="${esc(l.id)}">删除</button></div></td>
+    </tr>${detail}`;
+  }).join('');
+}
+
+function setRunning(running) {
+  $('runBtn').disabled = running;
+  $('runBtn').textContent = running ? '运行中...' : '开始挖掘线索';
+  $('progress').classList.toggle('on', running);
+}
+
+function attachStream(runId) {
+  if (activeStream) activeStream.close();
+  setRunning(true);
+  $('runStatus').textContent = '并发搜索、抓取并评分中，通常 15–90 秒（重复查询走本地缓存更快）...';
+  const es = new EventSource('/api/stream?runId=' + encodeURIComponent(runId));
+  activeStream = es;
+  es.addEventListener('log', e => addLog(JSON.parse(e.data).text));
+  es.addEventListener('done', async e => {
+    const d = JSON.parse(e.data);
+    setRunning(false);
+    es.close(); activeStream = null;
+    if (d.status === 'done') {
+      $('runStatus').textContent = '完成，线索已存入 SQLite'
+        + (typeof d.serpCalls === 'number' ? `（本轮 SERP 消耗 ${d.serpCalls} 次）` : '')
+        + (d.csv ? `（旧版自动导出 ${d.csv.count} 条）` : '');
+      showAlert('运行完成！线索已存入本地 SQLite，可在下方跟进，或点击「导出 CSV」。', 'ok');
+    } else {
+      $('runStatus').textContent = '运行失败（退出码 ' + d.exitCode + '）';
+      showAlert('任务异常结束，请查看左侧日志。', 'err');
+    }
+    await Promise.all([loadLeads(), loadCache()]);
+  });
+  es.onerror = () => {
+    if (activeStream === es) {
+      setRunning(false);
+      $('runStatus').textContent = '日志连接中断（任务可能仍在运行，刷新页面可恢复）';
+      es.close(); activeStream = null;
+    }
+  };
+}
+
+$('score').addEventListener('input', e => $('scoreVal').textContent = e.target.value);
+['keyword', 'gl', 'hl', 'num'].forEach(id => {
+  $(id).addEventListener('input', updateUrlPreview);
+  $(id).addEventListener('change', updateUrlPreview);
+});
+$('suggestLang').addEventListener('change', () => {
+  applySavedKeywords($('sellerProducts').value.trim() || savedProducts);
+});
+$('suggestFilters').addEventListener('click', e => {
+  const b = e.target.closest('button[data-bucket]');
+  if (!b) return;
+  suggestBucket = b.dataset.bucket;
+  for (const btn of $('suggestFilters').querySelectorAll('button')) {
+    btn.classList.toggle('active', btn === b);
+  }
+  if (suggestData) renderSuggestions(suggestData);
+});
+$('suggestBtn').addEventListener('click', () => requestKeywords(false));
+$('refreshSuggestBtn').addEventListener('click', () => requestKeywords(true));
+$('suggestList').addEventListener('click', e => {
+  if (e.target.closest('#toggleSuggestBtn')) {
+    setSuggestExpanded(!suggestExpanded);
+    return;
+  }
+  const item = e.target.closest('.suggest-item');
+  if (!item) return;
+  $('keyword').value = item.dataset.q;
+  updateUrlPreview();
+  showAlert('已填入 q：' + item.dataset.q, 'ok');
+});
+$('sellerProducts').addEventListener('input', () => {
+  const cur = $('sellerProducts').value.trim();
+  if (cur !== savedProducts) {
+    renderSaveHint('dirty', '', savedProductsAt);
+    if (suggestData && suggestData.products && suggestData.products !== cur) {
+      suggestData = null;
+      $('suggestList').innerHTML = '<div class="gp-hint">产品已修改，点「AI 建议关键词」为新产品设计搜索词（保存产品时会一起存 SQLite）。</div>';
+    }
+  } else {
+    renderSaveHint('', '', savedProductsAt);
+    applySavedKeywords(savedProducts);
+  }
+});
+$('saveProductsBtn').addEventListener('click', async () => {
+  const btn = $('saveProductsBtn');
+  btn.disabled = true;
+  btn.textContent = '保存中...';
+  try {
+    const currentInput = $('sellerProducts').value.trim();
+    const keywordsToSave = suggestData && Array.isArray(suggestData.keywords) && suggestData.keywords.length &&
+      (!suggestData.products || suggestData.products === currentInput)
+      ? { ...suggestData, products: currentInput, lang: $('suggestLang').value || 'en', generatedAt: suggestData.generatedAt || new Date().toISOString() }
+      : null;
+    const r = await fetch('/api/seller-products', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ products: currentInput, keywords: keywordsToSave }),
+    });
+    const d = await r.json();
+    if (!r.ok) throw new Error(d.error || '保存失败');
+    savedProducts = d.sellerProducts || '';
+    savedProductsAt = d.updatedAt || new Date().toISOString();
+    if (Array.isArray(d.savedKeywordSets)) savedKeywordSets = d.savedKeywordSets;
+    renderPresetSelect(d.presets || (savedProducts ? [savedProducts] : []), savedProducts);
+    if (d.savedKeywords) renderSuggestions({ ...d.savedKeywords, restored: true }, true);
+    renderSaveHint('ok', '', savedProductsAt);
+    showAlert(d.savedKeywords
+      ? `产品资料与 ${(d.savedKeywords.keywords || []).length} 个关键词已一起保存到 SQLite，下次切换自动带出`
+      : '产品资料已保存到 SQLite，下次任务自动沿用（生成关键词后会一起保存）', 'ok');
+    btn.textContent = '已保存 ✓';
+    setTimeout(() => { btn.textContent = '保存产品资料'; }, 2200);
+  } catch (err) {
+    renderSaveHint('err', err.message);
+    showAlert('保存产品资料失败：' + err.message, 'err');
+    btn.textContent = '保存产品资料';
+  } finally {
+    btn.disabled = false;
+  }
+});
+$('savedProductSelect').addEventListener('change', async e => {
+  const value = e.target.value;
+  if (!value || value === savedProducts) return;
+  try {
+    const r = await fetch('/api/seller-products', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ products: value }),
+    });
+    const d = await r.json();
+    if (!r.ok) throw new Error(d.error || '切换失败');
+    savedProducts = d.sellerProducts || '';
+    savedProductsAt = d.updatedAt || new Date().toISOString();
+    if (Array.isArray(d.savedKeywordSets)) savedKeywordSets = d.savedKeywordSets;
+    $('sellerProducts').value = savedProducts;
+    renderPresetSelect(d.presets || [savedProducts], savedProducts);
+    renderSaveHint('ok', '', savedProductsAt);
+    applySavedKeywords(savedProducts, { alert: true });
+  } catch (err) {
+    renderSaveHint('err', err.message);
+    showAlert('切换产品资料失败：' + err.message, 'err');
+  }
+});
+$('search').addEventListener('input', render);
+$('statusFilter').addEventListener('change', render);
+
+$('leadsBody').addEventListener('change', async e => {
+  if (e.target.matches('.row-check')) {
+    const id = e.target.dataset.id;
+    e.target.checked ? selected.add(id) : selected.delete(id);
+    render();
+    return;
+  }
+  const catSel = e.target.closest('.cat-select');
+  if (catSel) {
+    const id = catSel.dataset.id, category = catSel.value;
+    try {
+      const r = await fetch('/api/leads/category', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id, category }),
+      });
+      if (!r.ok) throw new Error((await r.json()).error || '归类失败');
+      const lead = allLeads.find(l => l.id === id);
+      if (lead) lead.category = category;
+      await loadLeads();
+      showAlert(category === ARCHIVE_CATEGORY
+        ? '已归档，已从待跟进列表移出；可在「已归档」查看，或改回其他分类恢复'
+        : `已归类到「${category}」`, 'ok');
+    } catch (err) {
+      showAlert('归类失败：' + err.message, 'err');
+      render();
+    }
+    return;
+  }
+  const sel = e.target.closest('.status-select');
+  if (!sel) return;
+  const id = sel.dataset.id, status = sel.value;
+  try {
+    const r = await fetch('/api/leads/status', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ id, status }),
+    });
+    if (!r.ok) throw new Error((await r.json()).error || '保存失败');
+    await loadLeads();
+    showAlert(status === 'new'
+      ? '已恢复为「新线索」，回到待跟进列表'
+      : `已设为「${STATUS_LABELS[status] || status}」，并从待跟进列表移出；可在「已跟进」查看`, 'ok');
+  } catch (err) {
+    showAlert('状态保存失败：' + err.message, 'err');
+    render();
+  }
+});
+
+$('tabs').addEventListener('click', e => {
+  const t = e.target.closest('.tab');
+  if (!t) return;
+  filter = t.dataset.filter;
+  $('statusFilter').value = 'all';
+  document.querySelectorAll('.tab').forEach(x => x.classList.toggle('active', x === t));
+  render();
+});
+$('leadsBody').addEventListener('click', async e => {
+  const done = e.target.closest('.done-btn');
+  if (done) {
+    const id = done.dataset.done;
+    try {
+      const r = await fetch('/api/leads/status', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id, status: 'contacted' }),
+      });
+      if (!r.ok) throw new Error((await r.json()).error || '保存失败');
+      selected.delete(id);
+      expanded.delete(id);
+      await loadLeads();
+      showAlert('已标记为「已联系」，并从待跟进列表移出；可在「已跟进」查看或改回状态', 'ok');
+    } catch (err) {
+      showAlert('操作失败：' + err.message, 'err');
+    }
+    return;
+  }
+  const del = e.target.closest('.del-btn');
+  if (del) {
+    const id = del.dataset.del;
+    const lead = allLeads.find(l => l.id === id);
+    const name = lead ? (lead.companyName && lead.companyName !== 'Unknown' ? lead.companyName : lead.title) : '此线索';
+    if (!confirm(`确定删除线索「${String(name).slice(0, 60)}」？此操作不可恢复。`)) return;
+    try {
+      const r = await fetch('/api/leads/delete', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id }),
+      });
+      if (!r.ok) throw new Error((await r.json()).error || '删除失败');
+      selected.delete(id);
+      expanded.delete(id);
+      await loadLeads();
+      showAlert('线索已删除', 'ok');
+    } catch (err) {
+      showAlert('删除失败：' + err.message, 'err');
+    }
+    return;
+  }
+  const c = e.target.closest('.copy-btn');
+  if (c) {
+    const el = document.getElementById(c.dataset.copy);
+    if (!el) return;
+    const text = el.textContent || '';
+    try {
+      await navigator.clipboard.writeText(text);
+    } catch {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand('copy');
+      ta.remove();
+    }
+    const old = c.textContent;
+    c.textContent = '已复制 ✓';
+    setTimeout(() => { c.textContent = old; }, 1500);
+    return;
+  }
+  const n = e.target.closest('.save-note');
+  if (n) {
+    const id = n.dataset.id;
+    const ta = document.getElementById('note-' + id);
+    if (!ta) return;
+    try {
+      const r = await fetch('/api/leads/note', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id, note: ta.value }),
+      });
+      if (!r.ok) throw new Error((await r.json()).error || '保存失败');
+      const lead = allLeads.find(l => l.id === id);
+      if (lead) lead.note = ta.value;
+      render();
+      showAlert('备注已保存', 'ok');
+    } catch (err) {
+      showAlert('备注保存失败：' + err.message, 'err');
+    }
+    return;
+  }
+  const b = e.target.closest('.detail-btn');
+  if (!b) return;
+  const id = b.dataset.id;
+  expanded.has(id) ? expanded.delete(id) : expanded.add(id);
+  render();
+});
+$('downloadBtn').addEventListener('click', async () => {
+  const scope = $('exportScope').value;
+  const ids = scope === 'all' ? [] : scope === 'ids' ? [...selected] : visibleLeads().map(l => l.id);
+  if (scope !== 'all' && !ids.length) {
+    return showAlert(scope === 'ids' ? '请先勾选要导出的线索' : '当前列表没有可导出的线索', 'err');
+  }
+  try {
+    const r = await fetch('/api/export', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ scope, ids }),
+    });
+    if (!r.ok) {
+      const d = await r.json().catch(() => ({}));
+      throw new Error(d.error || '导出失败');
+    }
+    const count = Number(r.headers.get('X-Export-Count') || ids.length);
+    const blob = await r.blob();
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `leads-${scope}-${new Date().toISOString().slice(0, 10)}.csv`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    showAlert(`已导出 ${count} 条线索（含当前状态、分类与备注）`, 'ok');
+  } catch (err) {
+    showAlert('导出失败：' + err.message, 'err');
+  }
+});
+$('runBtn').addEventListener('click', async () => {
+  $('alert').className = 'alert';
+  $('logBox').innerHTML = '';
+  try {
+    const r = await fetch('/api/run', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        keyword: $('keyword').value.trim(),
+        score: Number($('score').value),
+        gl: $('gl').value,
+        hl: $('hl').value,
+        num: Number($('num').value),
+      }),
+    });
+    const d = await r.json();
+    if (!r.ok) return showAlert(d.error || '启动失败', 'err');
+    $('runStatus').textContent = '任务已启动...';
+    attachStream(d.runId);
+  } catch (e) {
+    showAlert('无法连接到本地服务：' + e.message, 'err');
+  }
+});
+
+$('catTabs').addEventListener('click', e => {
+  const t = e.target.closest('.cat-tab');
+  if (!t) return;
+  categoryFilter = t.dataset.cat;
+  renderCategories();
+  render();
+});
+$('addCatBtn').addEventListener('click', async () => {
+  const name = $('newCategory').value.trim();
+  if (!name) return showAlert('请输入分类名称', 'err');
+  try {
+    const r = await fetch('/api/categories', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name }),
+    });
+    const d = await r.json();
+    if (!r.ok) throw new Error(d.error || '新增失败');
+    $('newCategory').value = '';
+    categories = d.categories;
+    await loadLeads();
+    showAlert(`分类「${d.name}」已创建`, 'ok');
+  } catch (err) {
+    showAlert('新增分类失败：' + err.message, 'err');
+  }
+});
+$('newCategory').addEventListener('keydown', e => { if (e.key === 'Enter') $('addCatBtn').click(); });
+$('delCatBtn').addEventListener('click', async () => {
+  if (['all', '未分类', ARCHIVE_CATEGORY].includes(categoryFilter)) return;
+  const name = categoryFilter;
+  if (!confirm(`删除分类「${name}」？该分类下的线索将回到「未分类」，线索本身不会被删除。`)) return;
+  try {
+    const r = await fetch('/api/categories', {
+      method: 'DELETE', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name }),
+    });
+    const d = await r.json();
+    if (!r.ok) throw new Error(d.error || '删除失败');
+    categoryFilter = 'all';
+    await loadLeads();
+    showAlert(`分类「${name}」已删除，${d.reassigned} 条线索已移回未分类`, 'ok');
+  } catch (err) {
+    showAlert('删除分类失败：' + err.message, 'err');
+  }
+});
+$('selectAll').addEventListener('change', e => {
+  const rows = visibleLeads();
+  if (e.target.checked) rows.forEach(l => selected.add(l.id));
+  else rows.forEach(l => selected.delete(l.id));
+  render();
+});
+$('bulkClearBtn').addEventListener('click', () => { selected.clear(); render(); });
+
+async function bulkAction(action, value) {
+  const ids = [...selected];
+  if (!ids.length) return;
+  try {
+    const r = await fetch('/api/leads/bulk', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ ids, action, value }),
+    });
+    const d = await r.json();
+    if (!r.ok) throw new Error(d.error || '操作失败');
+    if (action === 'delete') selected.clear();
+    await loadLeads();
+    showAlert(action === 'delete'
+      ? `已删除 ${d.removed} 条线索`
+      : `已更新 ${d.updated} 条线索`, 'ok');
+  } catch (err) {
+    showAlert('批量操作失败：' + err.message, 'err');
+  }
+}
+$('bulkCatBtn').addEventListener('click', () => bulkAction('category', $('bulkCategory').value));
+$('bulkStatusBtn').addEventListener('click', () => bulkAction('status', $('bulkStatus').value));
+$('bulkDeleteBtn').addEventListener('click', () => {
+  const n = selected.size;
+  if (!confirm(`确定删除选中的 ${n} 条线索？此操作不可恢复。`)) return;
+  bulkAction('delete');
+});
+
+syncSuggestToggle();
+Promise.all([loadConfig(), loadLeads()]);
+</script>
+</body>
+</html>

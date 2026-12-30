@@ -4,8 +4,9 @@
   "description": "AI-powered trade lead hunting for mining equipment buyers",
   "main": "dist/index.js",
   "scripts": {
-    "hunt": "ts-node src/index.ts",
-    "dev": "ts-node src/index.ts"
+    "hunt": "node --disable-warning=ExperimentalWarning -r ts-node/register src/index.ts",
+    "dev": "node --disable-warning=ExperimentalWarning -r ts-node/register src/index.ts",
+    "ui": "node --disable-warning=ExperimentalWarning server/ui-server.js"
   },
   "dependencies": {
     "@types/nodemailer": "^8.0.0",

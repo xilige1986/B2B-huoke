@@ -1,3 +1,5 @@
+import { IndustryProfile, getIndustry } from '../../core/industry';
+
 export interface RuleScore {
   score: number;
   signals: string[];
@@ -5,25 +7,33 @@ export interface RuleScore {
   isPriceInquiry: boolean;
 }
 
-const PRICE_INQUIRY_PATTERNS =
-  /\bprice\b|how much|how many|what.s the (cost|price)|quotation|\bquote\b|price ?list|pricelist|\bMOQ\b|minimum order|per unit|per piece|per ton|per kg|cost of|what (is|are) the price|tender|procurement|RFQ|request for quotation/i;
+const DEFAULT_PRICE_PATTERNS = [
+  '\\bprice\\b', 'how much', 'how many', 'what.s the (cost|price)', 'quotation',
+  '\\bquote\\b', 'price ?list', 'pricelist', '\\bMOQ\\b', 'minimum order',
+  'per unit', 'per piece', 'per ton', 'per kg', 'cost of',
+  'what (is|are) the price', 'tender', 'procurement', 'RFQ', 'request for quotation',
+];
 
-export function isPriceInquiry(text: string): boolean {
-  return PRICE_INQUIRY_PATTERNS.test(text);
+// 平台/电商类通用过滤，所有行业生效
+const UNIVERSAL_SKIP: Array<{ pattern: RegExp; reason: string }> = [
+  { pattern: /alibaba\.com|made-in-china\.com|global\.sources|indiamart\.com/i, reason: '供应商平台' },
+  { pattern: /add to cart|buy now|product catalog|product catalogue/i, reason: '电商产品页面' },
+  { pattern: /FOB price|CIF price|factory direct|ex.?works|EXW price/i, reason: '工厂报价页面' },
+];
+
+export function isPriceInquiry(text: string, industry?: IndustryProfile): boolean {
+  const patterns = industry?.priceInquiryPatterns?.length ? industry.priceInquiryPatterns : DEFAULT_PRICE_PATTERNS;
+  return new RegExp(patterns.join('|'), 'i').test(text);
 }
 
-export function applyRules(text: string): RuleScore {
+export function applyRules(text: string, industry?: IndustryProfile): RuleScore {
+  const profile = industry || getIndustry();
   const skipPatterns = [
-    { pattern: /we are (a )?(manufacturer|factory|supplier|producer|distributor)/i, reason: '制造商页面' },
-    { pattern: /our (factory|company|products?|machines?|plant) (offer|provide|supply|manufacture|export)/i, reason: '供应商推广' },
-    { pattern: /in stock|available (now|for immediate delivery|to ship)/i, reason: '现货销售页面' },
-    { pattern: /FOB price|CIF price|factory direct|ex.?works|EXW price/i, reason: '工厂报价页面' },
-    { pattern: /add to cart|buy now|product catalog|product catalogue/i, reason: '电商产品页面' },
-    { pattern: /\$[\d,]+\s*\/\s*(unit|piece|pcs|ton|mt)\b/i, reason: '价格列表页面' },
-    { pattern: /alibaba\.com|made-in-china\.com|global\.sources|indiamart\.com/i, reason: '供应商平台' },
-    { pattern: /出售|转让|低价卖|急售|厂家直销/, reason: '中文出售广告' },
-    { pattern: /#(stonecrushersupplier|crushersupplier|jawcrushersupplier|miningequipment)/i, reason: '卖家标签' },
-    { pattern: /\bjual\b|\bdijual\b/i, reason: '印尼语出售' },
+    ...(profile.supplierSkipPatterns || []).map(p => ({
+      pattern: new RegExp(p.pattern, 'i'),
+      reason: p.reason,
+    })),
+    ...UNIVERSAL_SKIP,
   ];
 
   for (const { pattern, reason } of skipPatterns) {
@@ -32,7 +42,7 @@ export function applyRules(text: string): RuleScore {
     }
   }
 
-  if (isPriceInquiry(text)) {
+  if (isPriceInquiry(text, profile)) {
     return { score: 7, signals: ['价格/采购询问'], skip: false, isPriceInquiry: true };
   }
 

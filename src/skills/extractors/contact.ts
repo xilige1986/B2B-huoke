@@ -6,22 +6,94 @@ export interface ContactInfo {
   website?: string;
 }
 
-export function extractContacts(text: string): ContactInfo {
-  const emails = [...new Set(
-    (text.match(/[a-zA-Z0-9._%+\-]+@[a-zA-Z0-9.\-]+\.[a-zA-Z]{2,}/g) || [])
-      .filter(e => !e.endsWith('.png') && !e.endsWith('.jpg'))
-  )];
+// 通用/无效邮箱前缀与平台域名，不作为业务联系人
+const BLOCKED_EMAIL_PREFIXES = [
+  'webmaster', 'noreply', 'no-reply', 'postmaster', 'abuse',
+  'mailer-daemon', 'admin', 'administrator', 'hostmaster', 'help',
+];
+const BLOCKED_EMAIL_DOMAINS = [
+  'example.com', 'example.org', 'example.net', 'sentry.io', 'wixpress.com',
+  'googleapis.com', 'gstatic.com', 'schema.org', 'w3.org', 'jquery.com',
+  'cloudflare.com', 'wordpress.org', 'shopify.com', 'facebook.com',
+  'twitter.com', 'linkedin.com', 'youtube.com', 'alibaba.com',
+  'made-in-china.com', 'indiamart.com', 'tradekey.com', 'domainsbyproxy.com',
+  'sec.gov', 'unicef.org', 'epa.gov', 'ungm.org', 'worldbank.org', 'scdot.org', 'azdeq.gov',
+];
+const GENERIC_LOCAL_PARTS = new Set([
+  'info', 'contact', 'support', 'service', 'services', 'office', 'mail',
+  'enquiries', 'inquiries', 'general', 'hello', 'team', 'feedback',
+]);
 
-  const phones = [...new Set(
-    (text.match(/\+?[\d\s\-().]{10,20}/g) || [])
-      .map(p => p.trim().replace(/\s+/g, ' '))
-      .filter(p => p.replace(/\D/g, '').length >= 8)
-  )];
+function isBlockedEmail(email: string): boolean {
+  const lower = email.toLowerCase();
+  const [local, domain] = lower.split('@');
+  if (!local || !domain) return true;
+  if (BLOCKED_EMAIL_PREFIXES.some(p => local === p || local.startsWith(p + '.') || local.startsWith(p + '-'))) return true;
+  if (BLOCKED_EMAIL_DOMAINS.some(d => domain === d || domain.endsWith('.' + d))) return true;
+  if (/\.(png|jpe?g|gif|svg|webp|css|js)$/i.test(lower)) return true;
+  // 政府/教育/国际组织域名：仅保留明确的采购/招标类邮箱
+  if (/\.(gov|edu|org)(\.[a-z]{2})?$/.test(domain) || /\.(gov|edu)\.[a-z]{2}$/.test(domain)) {
+    if (!/(procurement|tender|bid|purchasing|compras|licitacion|supply|contract)/i.test(local)) return true;
+  }
+  if (GENERIC_LOCAL_PARTS.has(local) && /\.(org|net|gov|edu|int)(\.[a-z]{2})?$/.test(domain)) return true;
+  return false;
+}
 
-  const whatsapp = [...new Set(
-    (text.match(/(?:whatsapp|wa\.me|whatsapp\.com)[:\s/]*\+?[\d\s\-]{8,}/gi) || [])
-      .map(w => w.replace(/whatsapp[:\s]*/i, '').trim())
-  )];
+function normalizePhone(raw: string): string | null {
+  const hasPlus = raw.trim().startsWith('+');
+  const digits = raw.replace(/\D/g, '');
+  if (digits.length < 8 || digits.length > 15) return null;
+  // 排除明显的 8 位日期（YYYYMMDD）和无国家码的年份开头编号
+  if (!hasPlus && /^(19|20)\d{6}$/.test(digits)) return null;
+  if (!hasPlus && /^(19|20)\d{2}$/.test(digits.slice(0, 4)) && digits.length === 8) return null;
+  return hasPlus ? `+${digits}` : digits;
+}
+
+function cleanTextForContacts(text: string): string {
+  return text
+    .replace(/\b\d{4}[-/]\d{1,2}[-/]\d{1,2}\b/g, ' ')
+    .replace(/\b\d{1,2}:\d{2}(?::\d{2})?\b/g, ' ')
+    .replace(/\b(?:19|20)\d{2}\b/g, ' ');
+}
+
+export function extractContacts(text: string, domain?: string): ContactInfo {
+  const cleaned = cleanTextForContacts(text);
+
+  const emailSet = new Set<string>();
+  for (const m of cleaned.match(/[a-zA-Z0-9._%+\-]+@[a-zA-Z0-9.\-]+\.[a-zA-Z]{2,}/g) || []) {
+    const email = m.toLowerCase();
+    if (!isBlockedEmail(email)) emailSet.add(email);
+  }
+  // 与线索同域名的邮箱优先展示
+  const emails = [...emailSet].sort((a, b) => {
+    const aMatch = domain && a.endsWith('@' + domain) ? 0 : 1;
+    const bMatch = domain && b.endsWith('@' + domain) ? 0 : 1;
+    return aMatch - bMatch || a.localeCompare(b);
+  });
+
+  const phoneSet = new Set<string>();
+  for (const m of cleaned.match(/(?:\+\d{1,3}[\s.\-]?)?(?:\(?\d{2,4}\)?[\s.\-]?)\d{3,4}[\s.\-]?\d{3,4}(?:[\s.\-]?\d{1,4})?/g) || []) {
+    const normalized = normalizePhone(m);
+    if (normalized) phoneSet.add(normalized);
+  }
+  const phones = [...phoneSet];
+
+  const whatsappSet = new Set<string>();
+  const waPattern = /(?:whatsapp|wa\.me|api\.whatsapp\.com|whatsapp\.com)[:\s/]*(?:\+?[\d\s().\-]{8,20})/gi;
+  for (const m of cleaned.match(waPattern) || []) {
+    const digits = m.replace(/\D/g, '');
+    if (digits.length >= 8 && digits.length <= 15) whatsappSet.add(`+${digits}`);
+  }
+  // 直接从 wa.me/<digits> 链接提取
+  for (const m of cleaned.match(/wa\.me\/(\d{8,15})/gi) || []) {
+    const digits = m.replace(/\D/g, '');
+    if (digits.length >= 8 && digits.length <= 15) whatsappSet.add(`+${digits}`);
+  }
+  const whatsapp = [...whatsappSet].filter(wa => {
+    const digits = wa.replace(/\D/g, '');
+    // 避免把日期串当 WhatsApp 号码
+    return !/^(19|20)\d{6}$/.test(digits);
+  });
 
   const wechat = [...new Set(
     (text.match(/(?:wechat|weixin|wx)[:\s#@]*([a-zA-Z0-9_\-]{4,20})/gi) || [])
@@ -35,21 +107,25 @@ export function extractContacts(text: string): ContactInfo {
   return { emails, phones, whatsapp, wechat, website };
 }
 
-export function extractCompanyName(text: string, title: string): string {
-  const patterns = [
-    /(?:company|corp|ltd|inc|s\.a\.c|s\.a|sac|mining|quarry|stone|aggregate)[^\n,.(]{0,40}/gi,
-    /[A-Z][A-Z\s&]{3,30}(?:LTD|INC|CORP|SAC|S\.A|MINING|QUARRY)/g,
-  ];
-
-  for (const pattern of patterns) {
-    const match = (title + ' ' + text).match(pattern);
-    if (match && match[0]) return match[0].trim().slice(0, 60);
+export function extractCompanyName(text: string, title: string, aiName?: string): string {
+  if (aiName && aiName.trim() && aiName.trim().toLowerCase() !== 'unknown') {
+    return aiName.trim().slice(0, 80);
   }
-
-  return title.split(/[-|–]/)[0].trim().slice(0, 60);
+  const base = title.split(/\s[-|–—:]\s/)[0].trim();
+  // 去掉无信息量的开头通用词
+  const cleaned = base.replace(/^(?:company|corp|corporation|ltd|inc|about|home|welcome to|need to buy|buy)\s+/i, '').trim();
+  if (cleaned.length >= 3 && cleaned.length <= 80 && !/^(?:unknown|n\/a|bid document|tenders?)$/i.test(cleaned)) {
+    return cleaned;
+  }
+  const match = (title + ' ' + text).match(/\b[A-Z][A-Za-z0-9&.\s]{3,40}\b(?:S\.?A\.?C\.?|S\.?A\.?|LTD|INC|CORP|MINING|QUARRY)\b/);
+  return match ? match[0].trim().slice(0, 80) : '';
 }
 
 export function detectCountry(text: string, fallback: string): string {
+  // 搜索时指定的目标市场是可信基线，避免西语/英语文本中的别国词汇误判
+  if (fallback && fallback.trim() && fallback.trim().toLowerCase() !== 'unknown') {
+    return fallback.trim();
+  }
   const countryMap: Record<string, string[]> = {
     'Peru': ['peru', 'perú', 'lima', 'arequipa', '.pe'],
     'Indonesia': ['indonesia', 'jakarta', 'surabaya', '.id'],
@@ -62,10 +138,9 @@ export function detectCountry(text: string, fallback: string): string {
     'Vietnam': ['vietnam', 'hanoi', 'ho chi minh', '.vn'],
     'Colombia': ['colombia', 'bogota', 'bogotá', '.co'],
   };
-
   const lower = text.toLowerCase();
   for (const [country, keywords] of Object.entries(countryMap)) {
     if (keywords.some(k => lower.includes(k))) return country;
   }
-  return fallback;
+  return 'Unknown';
 }

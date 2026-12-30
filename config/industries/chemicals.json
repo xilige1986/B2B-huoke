@@ -1,0 +1,48 @@
+{
+  "id": "chemicals",
+  "name": "化工原料 / 化工设备",
+  "description": "化工原料、树脂、助剂采购及反应釜、离心机、干燥设备求购",
+  "keywords": [
+    "chemical raw material RFQ import procurement",
+    "buy PVC resin industrial grade inquiry",
+    "soda ash sodium carbonate purchase inquiry",
+    "chemical reactor centrifuge dryer RFQ",
+    "distributor chemical additives wanted",
+    "solicitud cotizacion materia prima quimica",
+    "importador quimicos industriales mayorista",
+    "licitacion insumos quimicos planta",
+    "industrial chemicals buyer request for quotation",
+    "chemical processing equipment tender"
+  ],
+  "markets": ["India", "Indonesia", "Vietnam", "Brazil", "Mexico", "Turkey", "Nigeria", "Colombia"],
+  "defaultMarkets": ["India", "Indonesia", "Brazil"],
+  "blockedDomains": [],
+  "genericCompanyWords": [
+    "chemical", "chemicals", "quimica", "quimico", "resin", "polymer", "industrial",
+    "materials", "company", "corp", "corporation", "group", "limited", "ltd", "inc",
+    "services", "solutions", "equipment", "supply", "india", "indonesia", "brazil",
+    "mexico", "turkey", "buyers", "importers", "directory", "global", "international", "trading"
+  ],
+  "supplierSkipPatterns": [
+    { "pattern": "we are (a )?(manufacturer|factory|supplier|producer|oem)", "reason": "制造商页面" },
+    { "pattern": "our (factory|company|products?|plant) (offer|provide|supply|manufacture|export)", "reason": "供应商推广" },
+    { "pattern": "in stock|available (now|for immediate delivery|to ship)", "reason": "现货销售页面" },
+    { "pattern": "FOB price|CIF price|factory direct|ex.?works|EXW price", "reason": "工厂报价页面" },
+    { "pattern": "add to cart|buy now|product catalog|product catalogue", "reason": "电商产品页面" },
+    { "pattern": "MSDS|CAS No\\.?\\s*\\d{2,7}", "reason": "供应商产品规格页" },
+    { "pattern": "出售|转让|厂家直销|现货供应", "reason": "中文出售广告" }
+  ],
+  "priceInquiryPatterns": [
+    "\\bprice\\b", "quotation", "\\bquote\\b", "\\bMOQ\\b", "minimum order",
+    "per ton", "per kg", "tender", "procurement", "RFQ", "request for quotation",
+    "purchase", "sourcing", "cotizaci[oó]n", "presupuesto", "licitaci[oó]n"
+  ],
+  "aiContext": "industrial chemicals / chemical processing equipment",
+  "aiProductExamples": "PVC resin, soda ash, chemical additives, reactor, centrifuge, drying equipment",
+  "emailProductFallback": {
+    "es": "materias primas y equipos para la industria química",
+    "en": "industrial chemical raw materials and processing equipment"
+  },
+  "linkedinKeyword": "chemical procurement",
+  "spanishMarkets": ["Mexico", "México", "Colombia", "Peru", "Chile", "Argentina", "Spain", "España"]
+}

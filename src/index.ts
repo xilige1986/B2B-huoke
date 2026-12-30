@@ -3,7 +3,15 @@ dotenv.config();
 
 import { runHuntingWorkflow } from './workflows/hunting';
 import { logger } from './core/logger';
-import { MINING_KEYWORDS, TARGET_MARKETS } from './skills/search/google';
+import { getIndustry } from './core/industry';
+import {
+  buildGoogleSearchUrl,
+  isValidGl,
+  isValidHl,
+  marketNameForCode,
+  normalizeNum,
+  parseGoogleSearchUrl,
+} from './core/google-params';
 
 // 从命令行参数解析
 const args = process.argv.slice(2);
@@ -13,6 +21,11 @@ function parseArgs() {
     keywords?: string[];
     markets?: string[];
     minScore?: number;
+    industry?: string;
+    gl?: string;
+    hl?: string;
+    num?: number;
+    url?: string;
   } = {};
 
   for (let i = 0; i < args.length; i++) {
@@ -21,11 +34,31 @@ function parseArgs() {
       i++;
     }
     if (args[i] === '--market' && args[i + 1]) {
-      opts.markets = args[i + 1].split(',');
+      opts.markets = args[i + 1].split(',').map(s => s.trim()).filter(Boolean);
       i++;
     }
     if (args[i] === '--score' && args[i + 1]) {
       opts.minScore = Number(args[i + 1]);
+      i++;
+    }
+    if (args[i] === '--industry' && args[i + 1]) {
+      opts.industry = args[i + 1];
+      i++;
+    }
+    if (args[i] === '--gl' && args[i + 1]) {
+      opts.gl = args[i + 1];
+      i++;
+    }
+    if (args[i] === '--hl' && args[i + 1]) {
+      opts.hl = args[i + 1];
+      i++;
+    }
+    if (args[i] === '--num' && args[i + 1]) {
+      opts.num = normalizeNum(args[i + 1], 10);
+      i++;
+    }
+    if (args[i] === '--url' && args[i + 1]) {
+      opts.url = args[i + 1];
       i++;
     }
   }
@@ -35,9 +68,11 @@ function parseArgs() {
 
 async function main() {
   const cliOpts = parseArgs();
+  if (cliOpts.industry) process.env.INDUSTRY = cliOpts.industry;
+  const industry = getIndustry();
 
-  logger.info('MINA SC Trade Hunting Skill');
-  logger.info('Target: Mining equipment buyers in Latin America, SE Asia, Africa');
+  logger.info('B2B Buyer Discovery');
+  logger.info(`Industry: ${industry.id} (${industry.name})`);
   logger.info('Model: DeepSeek AI');
 
   if (!process.env.DEEPSEEK_API_KEY) {
@@ -45,14 +80,42 @@ async function main() {
     process.exit(1);
   }
 
-  // 默认：5个关键词 × 3个主力市场
+  // 默认关键词取当前行业模板前 5 个，可用 INDUSTRY_KEYWORDS 覆盖（分号或逗号分隔）
+  const customKeywords = (process.env.INDUSTRY_KEYWORDS || '')
+    .split(/[;\n]/).map(s => s.trim()).filter(Boolean);
+  const defaultKeywords = customKeywords.length ? customKeywords : industry.keywords.slice(0, 5);
+  const defaultMarkets = process.env.TARGET_MARKETS
+    ? process.env.TARGET_MARKETS.split(',').map(s => s.trim()).filter(Boolean)
+    : industry.defaultMarkets;
+
+  // Google 标准 URL 模式：--url 直接解析 q/gl/hl/num，或分别指定
+  const urlParams = cliOpts.url ? parseGoogleSearchUrl(cliOpts.url) : null;
+  if (cliOpts.url && !urlParams) {
+    logger.error(`Invalid Google search URL: ${cliOpts.url}`);
+    process.exit(1);
+  }
+  const rawGl = (urlParams?.gl || cliOpts.gl || process.env.GOOGLE_GL || '').trim().toUpperCase();
+  const rawHl = (urlParams?.hl || cliOpts.hl || process.env.GOOGLE_HL || '').trim();
+  const gl = rawGl && rawGl !== 'AUTO' && isValidGl(rawGl) ? rawGl : undefined;
+  const hl = rawHl && rawHl.toLowerCase() !== 'auto' && isValidHl(rawHl) ? rawHl : undefined;
+  const num = urlParams?.num ?? cliOpts.num ?? (process.env.GOOGLE_NUM ? normalizeNum(process.env.GOOGLE_NUM, 10) : undefined);
+
+  const keywords = urlParams?.q ? [urlParams.q] : (cliOpts.keywords || defaultKeywords);
+  const markets = gl
+    ? [marketNameForCode(gl) || gl]
+    : (cliOpts.markets || defaultMarkets);
   const opts = {
-    keywords: cliOpts.keywords || MINING_KEYWORDS.slice(0, 5),
-    markets: cliOpts.markets || ['Peru', 'Indonesia', 'Ghana'],
-    minScore: cliOpts.minScore || 5,
-    exportCsv: true,
+    keywords,
+    markets,
+    maxResults: num ?? (Number(process.env.MAX_RESULTS_PER_KEYWORD) || 10),
+    minScore: cliOpts.minScore ?? (Number(process.env.MIN_SCORE) || 5),
+    exportCsv: args.includes('--csv'),
+    gl,
+    hl,
+    num,
   };
 
+  logger.info('Google URL:', buildGoogleSearchUrl({ q: keywords[0], gl, hl, num: opts.maxResults }));
   logger.info('Config:', opts);
 
   try {

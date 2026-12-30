@@ -33,6 +33,9 @@ Desktop.ini
 # IDE
 .vscode/
 .idea/
+
+# WorkBuddy local project memory
+.workbuddy/
 *.swp
 *.swo
 *~

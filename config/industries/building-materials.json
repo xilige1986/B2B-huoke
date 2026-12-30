@@ -1,0 +1,49 @@
+{
+  "id": "building-materials",
+  "name": "建材 / 水泥骨料",
+  "description": "水泥厂、搅拌站、砂石骨料、制砖与石膏板生产线设备采购",
+  "keywords": [
+    "cotizacion planta de concreto dosificadora",
+    "licitacion planta cementera equipo molienda",
+    "necesitamos planta de agregados trituradora",
+    "solicitud presupuesto maquina de bloques concreto",
+    "cement plant equipment RFQ procurement",
+    "concrete batching plant purchase inquiry",
+    "aggregate crushing plant tender",
+    "brick making machine buyer inquiry",
+    "gypsum board production line quotation request",
+    "construction machinery distributor importer wanted"
+  ],
+  "markets": ["Mexico", "Colombia", "Peru", "Ecuador", "Indonesia", "Philippines", "Egypt", "Kenya"],
+  "defaultMarkets": ["Mexico", "Colombia", "Indonesia"],
+  "blockedDomains": [],
+  "genericCompanyWords": [
+    "cement", "concrete", "batching", "aggregate", "construction", "building",
+    "materials", "quarry", "brick", "gypsum", "company", "corp", "group",
+    "limited", "ltd", "inc", "sa", "sac", "services", "solutions", "equipment",
+    "machinery", "mexico", "colombia", "peru", "indonesia", "buyers", "importers",
+    "directory", "global", "international", "trading", "industrial"
+  ],
+  "supplierSkipPatterns": [
+    { "pattern": "we are (a )?(manufacturer|factory|supplier|producer|oem)", "reason": "制造商页面" },
+    { "pattern": "our (factory|company|products?|machines?|plant) (offer|provide|supply|manufacture|export)", "reason": "供应商推广" },
+    { "pattern": "in stock|available (now|for immediate delivery|to ship)", "reason": "现货销售页面" },
+    { "pattern": "FOB price|CIF price|factory direct|ex.?works|EXW price", "reason": "工厂报价页面" },
+    { "pattern": "add to cart|buy now|product catalog|product catalogue", "reason": "电商产品页面" },
+    { "pattern": "出售|转让|低价卖|急售|厂家直销", "reason": "中文出售广告" },
+    { "pattern": "\\bventa de maquinaria\\b|\\bse vende\\b", "reason": "西语销售广告" }
+  ],
+  "priceInquiryPatterns": [
+    "\\bprice\\b", "quotation", "\\bquote\\b", "\\bMOQ\\b", "minimum order",
+    "tender", "procurement", "RFQ", "request for quotation", "purchase inquiry",
+    "cotizaci[oó]n", "presupuesto", "licitaci[oó]n", "requerimos"
+  ],
+  "aiContext": "construction materials / cement / aggregate production equipment",
+  "aiProductExamples": "concrete batching plant, cement mill, aggregate crushing plant, brick making machine, gypsum board line",
+  "emailProductFallback": {
+    "es": "equipos para producción de concreto, agregados y materiales de construcción",
+    "en": "concrete, aggregate and construction material production equipment"
+  },
+  "linkedinKeyword": "construction materials equipment",
+  "spanishMarkets": ["Mexico", "México", "Colombia", "Peru", "Ecuador", "Argentina", "Chile", "Spain", "España"]
+}

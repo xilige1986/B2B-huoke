@@ -1,0 +1,49 @@
+{
+  "id": "electronics",
+  "name": "电子元器件 / 组装",
+  "description": "PCB/PCBA、LED、锂电池、连接器与电子元器件批量采购与代工询盘",
+  "keywords": [
+    "PCB assembly RFQ electronics manufacturing inquiry",
+    "buy electronic components in bulk distributor wanted",
+    "lithium battery cell procurement inquiry OEM",
+    "LED module buyer request for quotation",
+    "connector cable harness sourcing RFQ",
+    "solicitud cotizacion componentes electronicos importacion",
+    "buscamos proveedor PCBA ensamblaje electronico",
+    "distribuidor componentes electronicos mayorista",
+    "OEM electronics production partner wanted",
+    "electronics importer sourcing request"
+  ],
+  "markets": ["Vietnam", "Indonesia", "India", "Mexico", "Brazil", "Malaysia", "Thailand", "Turkey"],
+  "defaultMarkets": ["Vietnam", "India", "Mexico"],
+  "blockedDomains": [],
+  "genericCompanyWords": [
+    "electronics", "electronic", "semiconductor", "pcb", "pcba", "led", "battery",
+    "components", "technology", "technologies", "tech", "circuit", "assembly",
+    "company", "corp", "corporation", "group", "limited", "ltd", "inc",
+    "services", "solutions", "vietnam", "india", "mexico", "brazil", "buyers",
+    "importers", "directory", "global", "international", "trading", "industrial"
+  ],
+  "supplierSkipPatterns": [
+    { "pattern": "we are (a )?(manufacturer|factory|supplier|producer|oem)", "reason": "制造商页面" },
+    { "pattern": "our (factory|company|products?|plant) (offer|provide|supply|manufacture|export)", "reason": "供应商推广" },
+    { "pattern": "in stock|available (now|for immediate delivery|to ship)", "reason": "现货销售页面" },
+    { "pattern": "FOB price|CIF price|factory direct|ex.?works|EXW price", "reason": "工厂报价页面" },
+    { "pattern": "add to cart|buy now|product catalog|product catalogue|datasheet pdf", "reason": "电商/产品规格页面" },
+    { "pattern": "part number|stock qty|lead time \\d+ weeks", "reason": "元器件现货目录" },
+    { "pattern": "出售|转让|厂家直销|现货供应", "reason": "中文出售广告" }
+  ],
+  "priceInquiryPatterns": [
+    "\\bprice\\b", "quotation", "\\bquote\\b", "\\bMOQ\\b", "minimum order",
+    "per unit", "per piece", "BOM", "tender", "procurement", "RFQ", "request for quotation",
+    "sourcing", "OEM", "ODM", "cotizaci[oó]n", "presupuesto"
+  ],
+  "aiContext": "electronic components / electronics manufacturing",
+  "aiProductExamples": "PCB/PCBA, LED modules, lithium battery cells, connectors, cable harnesses, electronic components",
+  "emailProductFallback": {
+    "es": "componentes electrónicos y servicios de ensamblaje",
+    "en": "electronic components and assembly services"
+  },
+  "linkedinKeyword": "electronics sourcing",
+  "spanishMarkets": ["Mexico", "México", "Colombia", "Peru", "Chile", "Argentina", "Spain", "España"]
+}

@@ -4,6 +4,8 @@ import path from 'path';
 import os from 'os';
 import { TradeLead } from '../../types';
 import { logger } from '../../core/logger';
+import { getIndustry } from '../../core/industry';
+import { getSellerProducts } from '../../core/seller-profile';
 
 const B_END_TYPES = new Set(['distributor', 'dealer', 'reseller', 'trader']);
 
@@ -60,19 +62,22 @@ function formatWhatsAppLinks(waList: string[]): string {
     .join(' | ');
 }
 
-function linkedInSearchUrl(company: string): string {
+function linkedInSearchUrl(company: string, linkedinKeyword: string): string {
   if (!company || company === 'Unknown') return '';
-  const q = encodeURIComponent(`${company} mining equipment`);
+  const q = encodeURIComponent(`${company} ${linkedinKeyword}`.trim());
   return `https://www.linkedin.com/search/results/people/?keywords=${q}`;
 }
 
-function googleOsintUrl(company: string, market: string): string {
+function googleOsintUrl(company: string, market: string, linkedinKeyword: string): string {
   if (!company || company === 'Unknown') return '';
-  const q = encodeURIComponent(`"${company}" ${market} mining`);
+  const q = encodeURIComponent(`"${company}" ${market} ${linkedinKeyword}`.trim());
   return `https://www.google.com/search?q=${q}`;
 }
 
 export function exportToCsv(leads: TradeLead[], label: string): string {
+  const industry = getIndustry();
+  const productKeyword = getSellerProducts().split(/[;；\n,，、]/)[0].trim().slice(0, 60)
+    || industry.linkedinKeyword;
   const exportDir = process.env.EXPORT_DIR
     ? process.env.EXPORT_DIR.replace('~', os.homedir())
     : path.join(os.homedir(), 'Desktop', '矿机客户线索');
@@ -96,8 +101,8 @@ export function exportToCsv(leads: TradeLead[], label: string): string {
       '邮箱':             l.contacts.emails.join(' | '),
       '电话':             l.contacts.phones.map(cleanPhone).join(' | '),
       'WhatsApp链接':     formatWhatsAppLinks(l.contacts.whatsapp),
-      'LinkedIn搜索链接': linkedInSearchUrl(company),
-      'Google OSINT':    googleOsintUrl(company, l.market),
+      'LinkedIn搜索链接': linkedInSearchUrl(company, productKeyword),
+      'Google OSINT':    googleOsintUrl(company, l.market, productKeyword),
       '市场':             l.market,
       '客户类型':         clientSegment(l.score?.companyType ?? ''),
       '跟进优先级':       followPriority(l.score?.companyType ?? '', score12),
@@ -109,6 +114,8 @@ export function exportToCsv(leads: TradeLead[], label: string): string {
       'URL':              l.url,
       '摘要':             l.snippet.slice(0, 300),
       '发现时间':         l.timestamp,
+      '开发信主题':       l.emailDraft?.subject || '',
+      '开发信预览':       l.emailDraft?.bodyText || '',
     };
   });
 
