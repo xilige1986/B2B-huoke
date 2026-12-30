@@ -1,409 +1,222 @@
-# B2B Buyer Discovery — 外贸获客 · 外贸客户开发 · 开发信自动生成工具
+# B2B-huoke · 本地可视化外贸买家挖掘与跟进工具
 
-> 专为外贸人打造的 AI 外贸获客工具：自动搜索海外潜在买家 → 智能评分筛选高质量客户线索 → 提取邮箱和 WhatsApp → 自动生成多语种外贸开发信。无需编程基础，只需复制几条命令，让 AI 帮你做 B2B 客户开发。无论你是外贸公司团队还是外贸 SOHO 一人公司，这个外贸工具都能大幅提升你的客户线索挖掘效率。
+> 基于 [Tommy-old/b2b-buyer-discovery](https://github.com/Tommy-old/b2b-buyer-discovery) 深度改造的**本地客户开发工具**。以「我们销售的产品」为起点，由 AI 按真实买家的网页自述文案建议搜索词，用 Google 标准参数单次检索，经规则 + AI 双层筛选后写入本地 SQLite 线索库，支持待跟进队列、分类归档、备注、批量操作与按需导出 CSV。
 
-[![TypeScript](https://img.shields.io/badge/TypeScript-5.4-blue)](https://www.typescriptlang.org/)
-[![Node.js](https://img.shields.io/badge/Node.js-18%2B-green)](https://nodejs.org/)
-[![License](https://img.shields.io/badge/License-MIT-yellow)](LICENSE)
-
----
-
-## 为什么外贸人需要这个工具？
-
-做外贸客户开发，最头疼的无非这几件事：
-
-- **搜客户像大海捞针**：在 Google 上一页页翻，大部分结果是黄页、同行广告、B2B 平台，真正有价值的潜在客户少之又少
-- **判断客户质量靠猜**：好不容易找到一个网站，看着像买家又像供应商，发了几十封 cold email 石沉大海
-- **找联系方式太费时间**：Contact Us 页面、网站的犄角旮旯、甚至要手动去 LinkedIn 交叉验证——找到一家公司可能要花半小时
-- **写开发信效率低**：每封信都要查国家、查语言、查产品适配，一天下来也写不了几封高质量的外贸开发信
-
-这个外贸获客工具就是为解决这些痛点设计的——把搜索、筛选、评分、联系提取、开发信生成全部自动化。你只需要设置好产品和目标市场，剩下的交给 AI。不管你是做机械设备出口的老外贸，还是刚入行的外贸 SOHO，都能用这个外贸工具把客户线索挖掘的效率提升 10 倍以上。
-
-## 这个工具能帮你做什么？
-
-如果你在做外贸、每天花大量时间在 Google 上手动搜客户、翻黄页、猜邮箱、写开发信——这个工具可以帮你把这些重复劳动自动化。
-
-### 核心能力
-
-| 你手动做的事 | 工具自动完成 |
-|-------------|-------------|
-| 在 Google 上搜 "mining equipment buyer Peru"，翻几十页结果 | 多关键词 × 多市场**批量搜索**，一次覆盖全球目标国家 |
-| 点开每个网站判断是不是真实买家还是同行/黄页 | AI 双层评分：规则引擎快速过滤垃圾 + AI 深度分析购买意向 |
-| 满页面找邮箱、电话、WhatsApp | 自动提取联系方式，并二次搜索补全遗漏的 |
-| 手动查公司背景决定跟进优先级 | 输出 12 分制**意向评分**，按极高/高/中/低排序 |
-| 一份份手动写英文/西语开发信 | **西英双语开发信自动生成**，拉美市场自动用西班牙语 |
-| 手工整理 Excel | 一键导出 CSV，含 WhatsApp 直链、LinkedIn 搜索链接 |
-
-### 工作流程（一看就懂）
-
-```
-设定目标市场和国家
-   ↓
-AI 自动搜索 Google（你的产品关键词 × 目标国家）
-   ↓
-抓取搜索结果，提取公司名、邮箱、电话、WhatsApp
-   ↓
-双层评分：过滤掉供应商 + 对真实买家打分（0-10 分）
-   ↓
-输出客户线索表格（CSV）+ 自动生成开发信草稿
-```
-
-> **适用场景**：外贸获客、B2B 客户开发、cold email 营销、海外潜在买家挖掘、询盘线索收集、外贸 SOHO 自主开发客户。无论你是做机械设备、化工、建材、电子元器件还是消费品，只要修改关键词即可适配你的行业。
+- **纯本地运行**：面板、线索库、缓存都在自己电脑上；API Key 只存本地 `.env`，不会上传
+- **额度友好**：每轮挖掘仅消耗 **1 次** Google SERP 查询（命中缓存为 0 次），后期判断交给 AI
+- **产品驱动**：中文输入产品、可选关键词输出语言；产品资料与对应关键词一起保存到 SQLite，下次直接选用
 
 ---
 
-## 快速上手（新手只需 5 步）
+## 1. 安装方法
 
-不需要技术背景。如果你会复制粘贴命令行，5 分钟就能开启你的外贸获客自动化之旅。
+### 环境要求
 
-### 第 1 步：安装 Node.js
+- **Node.js 22+**（需使用内置的 `node:sqlite` 存储线索，无需额外安装数据库）
+- npm（随 Node.js 自带）
 
-访问 [nodejs.org](https://nodejs.org/)，下载 LTS 版本（左边的绿色按钮），一路"下一步"安装。
-
-安装完成后，按 `Win + R`，输入 `cmd`，回车，输入以下命令验证：
-
-```bash
-node -v
-```
-
-如果显示 `v18.x.x` 或更高版本号，说明安装成功。
-
-### 第 2 步：下载项目
+### 安装步骤
 
 ```bash
-git clone https://github.com/Tommy-old/b2b-buyer-discovery.git
-cd b2b-buyer-discovery
-```
+# 1. 克隆仓库
+git clone https://github.com/xilige1986/B2B-huoke.git
+cd B2B-huoke
 
-> 如果没有 git，也可以直接在 GitHub 页面点绿色的「Code」→「Download ZIP」，解压后进入文件夹。
-
-### 第 3 步：安装依赖
-
-```bash
+# 2. 安装依赖
 npm install
+
+# 3. 复制配置模板并填写密钥
+cp .env.example .env          # Windows PowerShell: copy .env.example .env
 ```
 
-> 如果安装很慢（国内网络），用这条命令：
-> ```bash
-> npm install --registry=https://registry.npmmirror.com
-> ```
+编辑 `.env`，**至少填写以下两项**：
 
-### 第 4 步：配置 API 密钥
+| 配置项 | 用途 | 说明 |
+|---|---|---|
+| `SERPER_API_KEY` | Google 搜索 | 推荐，注册即送 2500 次免费查询 |
+| `DEEPSEEK_API_KEY` | AI 评分、关键词建议、开发信 | 国内可直接注册，按 token 计费，费用远低于按次搜索 |
 
-复制配置模板：
+可选：`SERPAPI_KEY` 作为搜索后备（Serper 额度耗尽时自动切换，免费 250 次/月）。
 
-**Windows**：在文件夹里找到 `.env.example`，复制粘贴一份，重命名为 `.env`。
+> `.env` 已在 `.gitignore` 中排除，提交和推送都不会包含你的密钥。
 
-**Mac**：打开终端执行 `cp .env.example .env`。
-
-然后编辑 `.env` 文件，你需要申请两个 API（二选一即可）：
-
-**搜索 API——申请一个就行：**
-
-| 选择 | 免费额度 | 难度 | 适合 |
-|------|:---:|:---:|------|
-| Google Custom Search（推荐） | 100次/天 | ⭐⭐⭐ 需要绑信用卡 | 数据最准，适合长期使用 |
-| SerpAPI（备选） | 200次/月 | ⭐ 无需信用卡 | 零门槛，适合先试用 |
-
-**AI 评分 API——申请一个就行：**
-
-| 选择 | 费用 | 难度 | 适合 |
-|------|------|:---:|------|
-| OpenAI（推荐） | 按量计费，很便宜 | ⭐⭐ 需海外手机号 | 评分最准 |
-| DeepSeek（备选） | ¥1/百万 token | ⭐ 国内直接注册 | 国内用户首选 |
-
-把申请到的 Key 填入 `.env` 文件中对应的位置。**只需要填你选择的那一组，另一组保持默认即可。**
-
-### 第 5 步：修改搜索目标，开始运行
-
-打开 `.env`，找到下面两行，改成你的产品和目标市场：
-
-```
-TARGET_MARKETS=Peru,Chile,Mexico    ← 改成你的目标国家
-MIN_SCORE=5                          ← 只输出 5 分以上的客户
-```
-
-保存，然后在项目目录下打开终端，输入：
+### 启动面板
 
 ```bash
-npm run hunt
+npm run ui
 ```
 
-等 3-5 分钟，客户线索就出来了。运行过程中看到一堆日志是正常的——那是工具在告诉你搜索进度。
+浏览器打开 **http://127.0.0.1:3456** 即可使用，全程无需命令行操作。按 `Ctrl+C` 关闭面板，不影响已保存的线索数据。
 
 ---
 
-## 你能得到什么？
+## 2. 面板使用说明
 
-### 1. 终端实时预览
+### 步骤 1：填写销售的产品
 
-运行结束后，终端会显示评分最高的前 5 条客户线索：
+在「**我们销售的产品**」输入你要出口的产品（**支持中文**，多个产品用分号分隔，例如 `LED球泡灯；LED面板灯`），选择「**AI 建议输出语言**」（默认**英语**，可选西/葡/德/法/中等多种语言或 `auto` 按 `gl/hl` 自动）。
 
-```
-#1 [AI:9/10 Rule:7] MINERA DEL SUR S.A.C.
-   mining | jaw crusher | Peru
-   Email: purchasing@mineradelsur.com.pe
-   WA: +51987654321
-```
+点「**保存产品资料**」把产品写入 SQLite，画面会提示「✓ 已保存到 SQLite」。保存后可直接从「**已存产品**」下拉选择历史产品，选择时会连带恢复上次为该产品生成的关键词。产品资料同时用于 AI 评分、关键词建议与开发信，下次打开面板自动回填。
 
-### 2. CSV 客户线索表（核心产出）
+### 步骤 2：让 AI 建议搜索词
 
-自动导出到桌面（路径可在 `.env` 中自定义），用 Excel 打开即可——这就是你做外贸获客的客户线索数据库：
+点「**AI 建议关键词**」生成 12 条**买家视角**搜索词，分三类：
 
-| 列名 | 内容 |
-|------|------|
-| 意向分 | 12 分制综合评分，越高越值得跟进 |
-| 意向等级 | 🔴极高(10-12) / 🟠高(7-9) / 🟡中(4-6) / 🟢低(1-3) |
-| 特殊标记 | 🔥价格询盘 / ⭐经销商 / 📧有邮箱 / 💬有 WhatsApp |
-| 公司名 / 邮箱 / 电话 | 自动提取的联系方式 |
-| WhatsApp 链接 | 一键跳转 WhatsApp 聊天 |
-| LinkedIn 搜索链接 | 一键搜索公司决策人 |
-| 开发建议 | AI 给出的跟进策略（如何打动这个客户） |
-| 开发信预览 | 自动生成的西语/英语外贸开发信草稿（意向分 ≥ 7 的客户） |
+| 分组 | 含义 |
+|---|---|
+| ① 贸易商 / 进口商自述 · 主力 | 进口商、经销商、批发商在官网/招采页上的身份与采购自述 |
+| ② 明确采购 / 招标文书 | 求购、RFQ、招标公告中的需求表述 |
+| ③ 终端使用 / 选型讨论 | 终端工厂、工程方讨论选型与采购的页面 |
 
-### 3. 外贸开发信自动生成
+- **默认只显示第 1 条**，点该条右侧「**展开全部 (12) ▾**」查看全部，展开后可点「**收起 ▴**」回到单条
+- 点击任意一条即自动填入下方 `q`；点「**换一批**」可忽略缓存重新生成
+- 为什么不是「买家在搜索框里输入的词」：那样搜到的多是卖家 SEO 推广页；用买家自己发布的网页文案去搜，才能召回真正的采购方页面
 
-意向分 ≥ 7 的高质量客户，工具会自动生成外贸开发信草稿——这是 B2B 客户开发中最关键的一步：
+### 步骤 3：设定 Google 标准 URL 参数
 
-- **拉美市场**（墨西哥、秘鲁、智利、哥伦比亚等）：自动用**西班牙语**写开发信
-- **其他市场**：自动用**英语**写开发信
+面板按 Google 标准搜索链接组织参数，并实时预览 `https://www.google.com/search?q=...&gl=...&hl=...&num=...`：
 
-每封开发信都包含：
-- 个性化称呼和公司名
-- 根据客户需求定制的产品推荐
-- 公司介绍和库存情况
-- 专业的 CTA（Call to Action，引导回复）
+| 参数 | 说明 |
+|---|---|
+| `q · 搜索关键词` | 直接填写，或点选上方 AI 建议 |
+| `gl · 目标国家` | **唯一决定目标市场**（41 国可选，如 `PE` 秘鲁、`DE` 德国），`q` 按原词搜索，不额外拼市场词 |
+| `hl · 界面语言` | Google 界面语言（15 种或 `auto`），只影响搜索界面，不改变关键词语言 |
+| `num · 结果条数` | 10 / 20 / 30 / 50 / 100 |
 
-> **建议**：AI 生成的开发信是草稿，建议你根据实际情况微调后再发送。
+再设定「**最低意向分**」（0–10，默认 5，越低线索越多）。
 
----
+### 步骤 4：开始挖掘线索
 
-## 常见问题
+点「**开始挖掘线索**」，下方实时滚动日志，完成后显示**本轮 SERP 消耗次数**。日志可看到搜索、规则预筛、AI 评分、联系方式复核与缓存命中情况。
 
-### 使用相关
+### 步骤 5：管理待跟进线索
 
-**Q: 我不知道该搜什么关键词怎么办？**
+所有线索自动存入本地 SQLite（`data/leads.sqlite`），默认进入「**待跟进**」队列（仅 `新线索` 且未归类为「已归档」）：
 
-想想你的海外客户会在 Google 上搜什么。以做破碎机出口为例：
-- 产品名：`jaw crusher`、`cone crusher`
-- 购买意图：`buy mining equipment`、`crusher supplier needed`
-- 行业场景：`mining machinery`、`quarry equipment`
+- 视图切换：`待跟进` / `高意向` / `有联系方式` / `价格询盘` / `已跟进` / `已归档` / `全部记录`
+- 每行可改**跟进状态**（新线索 / 已联系 / 已回复 / 报价中 / 无效）、**分类**、写**备注**、**删除**，或点「✓ 标为已联系」快捷处理
+- 状态改为非「新线索」或归类为「已归档」后，**立即从待跟进列表移出**；可在「已跟进」「已归档」查看或改回
+- 支持自定义分类与勾选后的**批量改状态 / 批量归类 / 批量删除**
 
-建议先跑一次默认配置看看效果，再根据结果调整关键词。关键词越精准，找到的客户质量越高。
+### 步骤 6：按需导出 CSV
 
-**Q: 搜索结果太少（甚至为 0）怎么办？**
-
-1. 检查 API 额度是否用完（Google CSE 100次/天，SerpAPI 200次/月）
-2. 尝试放宽关键词——把 `PE600×900 jaw crusher` 换成 `jaw crusher`
-3. 增加搜索市场——多选几个目标国家
-4. 调低 `MIN_SCORE`（比如从 5 降到 3），先看有多少线索再筛
-
-**Q: 开发信怎么写回复率更高？**
-
-工具生成的开发信已经遵循了一些高回复率原则：
-- 拉美市场自动用西班牙语（本地化语言的回复率比英语高 3-5 倍）
-- 不泛泛介绍公司，而是针对客户需求推荐具体产品
-- 结尾用问句引导回复（"Would you like a detailed quotation?"）
-
-如果你想让回复率更高，建议做两件事：
-1. 发送前加上客户的联系人姓名（在 LinkedIn 上查一下）
-2. 在信的中间加一句你对他们公司的了解（"I noticed your recent expansion in..."）
-
-**Q: 搜索出来的客户不相关怎么办？**
-
-在 `src/skills/ai/rules.ts` 中有一个 `skipPatterns` 数组，定义了哪些类型的页面会被过滤掉。默认过滤供应商/制造商/黄页——如果你的产品恰好需要卖给经销商，可以去掉对应规则。
-
-**Q: 除了矿业设备，其他行业能不能用？**
-
-完全可以。把 `.env` 中的 `TARGET_MARKETS` 改成你的目标国家，运行时加 `--keyword "你的产品关键词"` 即可。化工、建材、电子元器件、机械设备、消费品都适用——工具的架构是行业无关的。
-
-### 技术相关
-
-**Q: 运行报 `Cannot find module ts-node`**
-
-Node.js 版本太低。运行 `node -v` 检查，如果低于 18，去 [nodejs.org](https://nodejs.org/) 下载最新 LTS 版覆盖安装。
-
-**Q: `npm install` 特别慢**
-
-国内网络问题。用淘宝镜像：`npm install --registry=https://registry.npmmirror.com`
-
-**Q: 邮件发送报 `Invalid login`**
-
-Gmail 从 2025 年起禁用普通密码登录 SMTP，必须使用应用专用密码。获取步骤：Google 账号 → 安全性 → 两步验证 → App Passwords → 生成密码后填入 `SMTP_PASS`。
-
-**Q: 运行时终端疯狂刷日志，是不是出错了？**
-
-不是。每条搜索和评分都会输出进度日志，这是正常现象。如果你想少看日志，可以修改 `src/core/logger.ts` 中的日志级别。
-
-**Q: 运行完什么输出都没有**
-
-检查 `MIN_SCORE` 是否设得太高。如果所有客户得分都低于阈值，就不会输出。建议先设 3-4 试跑一次确认搜索正常，再调回你需要的阈值。
-
-**Q: 默认用哪种搜索 API？**
-
-代码自动检测 `.env` 中填了哪个 API。如果同时填了 Google CSE 和 SerpAPI，优先使用 Google CSE。详细说明见下方「技术参考 > 配置说明」。
+挖掘结果**默认只入 SQLite，不自动生成 CSV**。需要时选择导出范围（`导出当前列表` / `导出全部线索` / `仅导出已勾选`）后点「**导出 CSV**」，下载含状态、分类、标签、备注、公司、邮箱、电话、WhatsApp 链接、意向分、开发信等 30 列的 UTF-8 BOM 表格，可直接用 Excel 打开。
 
 ---
 
-## 技术参考
-
-> 以下内容面向希望深入了解或二次开发的技术用户。如果你只是想用这个工具做外贸获客，看完上面「快速上手」就可以开始用了。
-
-### 技术栈
-
-| 类别 | 技术 |
-|------|------|
-| 语言 | TypeScript 5.4 |
-| 运行时 | Node.js 18+ |
-| 搜索 API | Google Custom Search API（推荐）/ SerpAPI（备选） |
-| AI 评分 | OpenAI API（推荐）/ DeepSeek API（备选） |
-| 邮件发送 | Nodemailer + Gmail SMTP |
-| 浏览器引擎 | Playwright（可选，默认使用 axios 抓取） |
-| 数据存储 | Lowdb (JSON 文件数据库) |
-| CSV 处理 | csv-stringify |
-| 日志 | Winston |
-
-### 项目结构
+## 3. 挖掘与筛选逻辑
 
 ```
-b2b-buyer-discovery/
-├── src/
-│   ├── index.ts                  # 入口，CLI 参数解析
-│   ├── types.ts                  # TypeScript 类型定义
-│   ├── core/
-│   │   ├── browser.ts            # Playwright 浏览器管理
-│   │   └── logger.ts             # Winston 日志配置
-│   └── skills/
-│       ├── search/
-│       │   └── google.ts         # Google CSE / SerpAPI 搜索 + 公司联系补全
-│       ├── ai/
-│       │   ├── scorer.ts         # OpenAI / DeepSeek AI 评分
-│       │   └── rules.ts          # 规则引擎（11 条过滤规则）
-│       ├── extractors/
-│       │   └── contact.ts        # 邮箱/电话/WhatsApp/公司名提取
-│       ├── db/
-│       │   └── leads-db.ts       # JSON 数据库（自动去重）
-│       ├── export/
-│       │   └── csv.ts            # 12 分制中文 CSV 导出
-│       ├── email/
-│       │   ├── composer.ts       # 西英双语开发信生成
-│       │   └── sender.ts         # SMTP 发送（dry-run 模式）
-│       └── workflows/
-│           └── hunting.ts        # 主工作流编排
-├── scripts/
-│   └── reformat_leads.py         # 旧版 CSV 升级工具（一般不需要）
-├── data/                         # 本地数据库
-├── exports/                      # CSV 导出目录
-├── logs/                         # 运行日志
-├── .env.example                  # 环境变量模板
-├── package.json
-└── tsconfig.json
+1 次 Google 搜索(q/gl/hl/num)
+   → URL 去重 + 平台/电商域名过滤
+   → 标题/摘要本地规则预筛（先剔除明显的供应商/电商页）
+   → 抓正文与 Contact/About 页，正则提取邮箱/电话/WhatsApp
+   → 规则引擎 + DeepSeek AI 双层评分
+   → AI 在同一轮复核候选联系方式（只确认、不编造）
+   → 高意向线索生成个性化开发信
+   → 写入 SQLite 待跟进队列
 ```
 
-> 本项目通过 `ts-node` 直接运行 TypeScript 源码，无需编译。
-
-### 完整配置参考
-
-#### 搜索 API
-
-| 变量 | 优先级 | 说明 | 获取方式 |
-|------|:---:|------|------|
-| `GOOGLE_CSE_API_KEY` | **推荐** | Google Custom Search API Key | [Google Cloud Console](https://console.cloud.google.com/) → APIs & Services → 启用 Custom Search API → Credentials |
-| `GOOGLE_CSE_CX` | **推荐** | 搜索引擎 ID | [Programmable Search Engine](https://programmablesearchengine.google.com/) → 创建 → 获取 CX |
-| `SERPAPI_KEY` | 备选 | SerpAPI Key | [serpapi.com](https://serpapi.com/) → Dashboard |
-
-#### AI 评分
-
-| 变量 | 优先级 | 说明 | 获取方式 |
-|------|:---:|------|------|
-| `OPENAI_API_KEY` | **推荐** | OpenAI API Key | [platform.openai.com](https://platform.openai.com/) → API Keys |
-| `DEEPSEEK_API_KEY` | 备选 | DeepSeek API Key | [platform.deepseek.com](https://platform.deepseek.com/) → API Keys |
-
-#### 搜索 & 邮件
-
-| 变量 | 默认值 | 说明 |
-|------|------|------|
-| `TARGET_MARKETS` | Peru,Indonesia,Ghana,Mexico,Chile,Nigeria | 目标市场（逗号分隔） |
-| `MAX_RESULTS_PER_KEYWORD` | 20 | 每个关键词最多抓几条结果 |
-| `MIN_SCORE` | 5 | 最低意向分（0-10） |
-| `SEARCH_DELAY_MS` | 3000 | 搜索间隔（毫秒），太短会触发限流 |
-| `SMTP_HOST` | smtp.gmail.com | SMTP 服务器 |
-| `SMTP_PORT` | 587 | SMTP 端口 |
-| `SMTP_SECURE` | false | 是否 TLS |
-| `SMTP_USER` | — | 发件邮箱 |
-| `SMTP_PASS` | — | Gmail 应用专用密码 |
-| `MAIL_FROM_NAME` | — | 发件人名称 |
-| `MAIL_FROM_ADDR` | — | 发件地址 |
-| `MAIL_MIN_SCORE` | 7 | 最低发件意向分 |
-| `MAIL_DELAY_MS` | 3000 | 发件间隔 |
-| `EXPORT_DIR` | ~/Desktop/矿机客户线索/ | CSV 导出目录 |
-
-### 命令行参数
-
-| 参数 | 说明 | 示例 |
-|------|------|------|
-| `--keyword` | 指定搜索关键词 | `--keyword "ball mill"` |
-| `--market` | 指定目标市场 | `--market Peru,Chile` |
-| `--score` | 最低意向分 | `--score 7` |
-
-### 工作流程（详细）
-
-```
-1. Google 搜索
-   ├── 多关键词 × 多市场组合搜索
-   ├── 自动排除社交媒体/电商/供应商域名
-   └── 结果去重
-        │
-2. 内容抓取
-   ├── axios 抓取页面文本
-   └── 正则提取邮箱/电话/WhatsApp/公司名
-        │
-3. 双层评分
-   ├── 规则引擎：11 条规则过滤供应商/制造商/黄页
-   └── AI 深度评分：0-10 分，分析购买意向
-        │
-4. 联系补全
-   └── 按公司名二次搜索补全遗漏联系方式
-        │
-5. 导出
-   ├── 存入 JSON 数据库（自动去重，记录累计出现次数）
-   └── 导出 12 分制中文 CSV + 开发信预览
-```
-
-### 扩展开发
-
-**添加新目标市场**：编辑 `src/skills/search/google.ts` 中 `TARGET_MARKETS` 数组，并在 `src/skills/extractors/contact.ts` 的 `countryMap` 中添加国家映射。
-
-**添加搜索关键词**：编辑 `src/skills/search/google.ts` 中的关键词数组。
-
-**调整评分逻辑**：
-- 规则引擎：修改 `src/skills/ai/rules.ts` 的 `skipPatterns`
-- AI 评分：修改 `src/skills/ai/scorer.ts` 的 prompt
-
-## 贡献指南
-
-欢迎提 Issue 和 PR！仓库地址：https://github.com/Tommy-old/b2b-buyer-discovery
-
-1. Fork 本仓库
-2. 创建分支 (`git checkout -b feature/amazing-feature`)
-3. 提交 (`git commit -m 'Add amazing feature'`)
-4. 推送 (`git push origin feature/amazing-feature`)
-5. 创建 Pull Request
-
-### 提交前检查
-
-- `.env` 不能提交（已在 `.gitignore` 中）
-- `npx tsc --noEmit` 无错误
-
-## 联系作者
-
-- **Bug 反馈 / 功能建议**：请在 GitHub 上提交 [Issue](https://github.com/Tommy-old/b2b-buyer-discovery/issues)，选择对应的模板（错误报告 / 功能请求）
-- **私下联系**：dh890612[at]gmail.com（请将 [at] 替换为 @）
-
-## 许可证
-
-MIT License — 详见 [LICENSE](LICENSE)。
+- **先剔供应商，再评买家**：制造商推广、工厂报价、电商目录、Alibaba 等平台页会被过滤；经销商 / 进口商 / 贸易商 / 批发商视为**高价值采购买家**（他们批量进货转售），不会误判成供应商
+- **联系方式不编造**：AI 只从页面已提取到的候选中挑出真正属于该买家的值，代码层再做交集校验，杜绝虚构邮箱和电话
+- **开发信**：按已保存的卖家产品与公司资料，为达到开发信分数阈值的线索生成个性化英文/西语邮件草稿
 
 ---
 
-**声明**：本项目仅用于合法的商业开发。使用者应遵守目标市场法律法规（包括数据隐私和反垃圾邮件法规）。
+## 4. 搜索额度与本地缓存
+
+| 项目 | 说明 |
+|---|---|
+| 每轮 SERP 消耗 | **1 次**（命中缓存 **0 次**）；早期逐条补查联系方式的 `1 + 2×线索数` 已取消 |
+| 缓存 TTL | 默认 **72 小时**，覆盖 `search / page / score / email / keyword` 五类，控制台可查看与一键清空 |
+| 额度耗尽保护 | Serper 返回 429/403 时不盲目重试；若配置 `SERPAPI_KEY` 则自动切换 SerpApi 续跑 |
+| 可选深度补全 | 如需给个别线索补漏，可设 `CONTACT_ENRICH_LIMIT=2`（最多对 2 条高分且无联系方式的线索各补 1 次查询），默认 `0` |
+
+按每轮 1 次估算，Serper 免费 2500 次额度约可运行 2500 轮；重复关键词命中缓存不扣额度。
+
+---
+
+## 5. 命令行用法（可选）
+
+面板之外，也支持命令行批量运行：
+
+```bash
+npm run hunt -- --keyword "LED bulb importer" --gl PE --hl en --num 10 --score 5
+```
+
+| 参数 | 说明 |
+|---|---|
+| `--keyword` | 搜索词（不传则用 `INDUSTRY_KEYWORDS` 或默认关键词） |
+| `--gl` | Google 目标国家码，指定后进入标准 URL 模式 |
+| `--hl` / `--num` | 界面语言 / 结果条数 |
+| `--score` | 最低意向分（0–10） |
+| `--url` | 直接传完整 Google 搜索 URL，自动解析 `q/gl/hl/num` |
+| `--csv` | 追加此参数才自动导出 CSV；默认只写 SQLite |
+
+---
+
+## 6. 主要配置项（`.env`）
+
+| 配置项 | 默认值 | 说明 |
+|---|---|---|
+| `SERPER_API_KEY` | — | 搜索主通道（推荐） |
+| `SERPAPI_KEY` | — | 搜索备用通道，Serper 额度耗尽时自动切换 |
+| `DEEPSEEK_API_KEY` | — | AI 评分 / 关键词 / 开发信 |
+| `DEEPSEEK_MODEL` | `deepseek-flash` | AI 模型 |
+| `MIN_SCORE` | `5` | 最低意向分 |
+| `GOOGLE_GL` / `GOOGLE_HL` / `GOOGLE_NUM` | 空 / 空 / `10` | 面板默认 Google 参数 |
+| `CACHE_ENABLED` / `CACHE_TTL_HOURS` | `true` / `72` | 本地缓存开关与小时数 |
+| `CONTACT_ENRICH_LIMIT` | `0` | 额外联系方式补全上限（0 = 完全由 AI 复核页面） |
+| `SEARCH_CONCURRENCY` / `FETCH_CONCURRENCY` / `AI_CONCURRENCY` | `3 / 6 / 4` | 并发度 |
+| `MAIL_MIN_SCORE` | `7` | 生成开发信的最低意向分 |
+| `PORT` | `3456` | 面板端口 |
+| `EXPORT_DIR` | `~/Desktop/矿机客户线索` | 旧版 CLI 自动导出目录（面板导出走浏览器下载） |
+
+`sellerProducts` 等产品资料以 SQLite 为准，`.env` 的 `SELLER_PRODUCTS` 仅作首次回退。
+
+---
+
+## 7. 目录结构
+
+```text
+ui/index.html                 可视化面板（前端）
+server/ui-server.js           本地 Web 服务与 SSE 实时日志
+server/lead-store.js          SQLite 线索库读写（leads / categories / meta）
+src/index.ts                  CLI 入口
+src/workflows/hunting.ts      挖掘主流程
+src/skills/search/google.ts   Serper / SerpApi 适配与额度回退
+src/skills/ai/               规则预筛、DeepSeek 评分、AI 关键词建议
+src/skills/extractors/        邮箱/电话/WhatsApp 清洗
+src/skills/email/             开发信生成
+src/core/                     缓存、并发、Google 参数、产品资料
+config/google-countries.json  41 国 gl ↔ 市场名映射
+data/leads.sqlite             本地线索库（不入库）
+data/cache/                   本地缓存（不入库）
+```
+
+---
+
+## 8. 常见问题
+
+**Q：Serper 注册收不到手机验证码？**  
+A：用邮箱注册即可，不需要手机验证；注册后在控制台复制 API Key 填入 `.env`。
+
+**Q：面板打不开或 3456 端口被占用？**  
+A：启动前设置 `PORT=3457 npm run ui`（Windows PowerShell：`$env:PORT=3457; npm run ui`），然后访问对应端口。
+
+**Q：线索和缓存存在哪里？怎么备份？**  
+A：线索在 `data/leads.sqlite`，缓存和日志在 `data/cache/`、`logs/`，均不纳入 Git。备份时直接复制 `data/leads.sqlite` 即可（建议先停止面板）。
+
+**Q：AI 关键词为什么默认只显示一条？**  
+A：为保持面板简洁，默认展示首条推荐，点其右侧「展开全部」查看其余 11 条与分类筛选；点任一条即可填入 `q`。
+
+**Q：改了产品资料但评分/开发信没跟上？**  
+A：确认已点「保存产品资料」并看到「✓ 已保存到 SQLite」提示；保存后新运行即按新产品执行。
+
+---
+
+## 致谢与许可
+
+原始项目来自 [Tommy-old/b2b-buyer-discovery](https://github.com/Tommy-old/b2b-buyer-discovery)，本仓库为本地可视化与客户跟进方向的改造版本。MIT License — 详见 [LICENSE](LICENSE)。
+
+使用搜索与 AI API 时请遵守各服务商的条款与配额限制，仅用于合规的 B2B 客户开发。
