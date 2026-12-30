@@ -21,6 +21,9 @@ data/
 # Export output
 exports/
 
+# Promotional media (local deliverables, not source)
+promo/
+
 # OS files
 .DS_Store
 .DS_Store?
