@@ -3,6 +3,10 @@ import fs from 'fs';
 import path from 'path';
 import crypto from 'crypto';
 import { logger } from './logger';
+// eslint-disable-next-line @typescript-eslint/no-var-requires
+const usageStore = require('../../server/usage-store') as {
+  recordUsage: (entry: Record<string, unknown>) => void;
+};
 
 export type CacheNamespace = 'search' | 'page' | 'score' | 'email' | 'keyword';
 export const CACHE_NAMESPACES: CacheNamespace[] = ['search', 'page', 'score', 'email', 'keyword'];
@@ -30,6 +34,7 @@ export function cacheTtlMs(): number {
 /** 统计真正发往 Google SERP 提供商的付费查询次数（缓存命中不计） */
 export function recordSerpCall(provider: string): void {
   counters.serpCalls++;
+  usageStore.recordUsage({ type: 'serp', provider, units: 1, detail: 'Google SERP query' });
   logger.debug('SERP call', { provider, total: counters.serpCalls });
 }
 

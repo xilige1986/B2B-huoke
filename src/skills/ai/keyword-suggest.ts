@@ -11,6 +11,10 @@ import { withRetry } from '../../core/concurrency';
 import { loadIndustry, IndustryProfile } from '../../core/industry';
 import { marketNameForCode } from '../../core/google-params';
 import { getSellerProducts } from '../../core/seller-profile';
+// eslint-disable-next-line @typescript-eslint/no-var-requires
+const usageStore = require('../../../server/usage-store') as {
+  recordUsage: (entry: Record<string, unknown>) => void;
+};
 
 export type KeywordBucket = 'reseller' | 'purchase' | 'enduser';
 
@@ -99,6 +103,14 @@ async function callDeepSeek(prompt: string): Promise<string> {
       timeout: 30000,
     }
   ));
+  usageStore.recordUsage({
+    type: 'ai',
+    provider: 'deepseek',
+    units: 1,
+    promptTokens: res.data?.usage?.prompt_tokens || 0,
+    completionTokens: res.data?.usage?.completion_tokens || 0,
+    detail: 'keyword-suggest',
+  });
   return res.data.choices?.[0]?.message?.content || '';
 }
 
@@ -199,6 +211,12 @@ Return ONLY a JSON object (no markdown, no explanation):
     const raw = await callDeepSeek(prompt);
     const keywords = extractKeywords(raw, output.iso);
     if (!keywords.length) throw new Error('AI 未生成有效关键词，请重试');
+    usageStore.recordUsage({
+      type: 'keyword',
+      provider: 'deepseek',
+      units: keywords.length,
+      detail: `language=${language}; gl=${gl || '-'}; keywords=${keywords.length}`,
+    });
     return { keywords, language, market, source };
   }, { refresh: params.refresh, shouldCache: r => r.keywords.length > 0 });
 }

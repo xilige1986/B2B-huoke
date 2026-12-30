@@ -11,6 +11,8 @@ const HOST = '127.0.0.1';
 require('dotenv').config({ path: path.join(ROOT, '.env') });
 
 const store = require('./lead-store');
+const license = require('./license');
+const usage = require('./usage-store');
 const LEAD_STATUSES = new Set(store.LEAD_STATUSES);
 const CACHE_DIR = path.join(ROOT, 'data', 'cache');
 const CACHE_NS = ['search', 'page', 'score', 'email', 'keyword'];
@@ -227,7 +229,20 @@ function broadcast(run, event, data) {
   }
 }
 
+function licenseGate(res) {
+  const check = license.checkLicense();
+  if (check.required && !check.valid) {
+    sendJson(res, 402, {
+      error: `[授权校验] ${license.STATUS_TEXT[check.status] || check.status}：${check.reason}`,
+      license: check,
+    });
+    return false;
+  }
+  return true;
+}
+
 function startRun(body, res) {
+  if (!licenseGate(res)) return;
   if (currentRunId && runs.get(currentRunId)?.status === 'running') {
     return sendJson(res, 409, { error: '已有任务正在运行，请等待完成' });
   }
@@ -397,6 +412,7 @@ const server = http.createServer(async (req, res) => {
           num: Number(process.env.GOOGLE_NUM) || 10,
         },
         cache: cacheStats(),
+        license: license.checkLicense(),
         quota: {
           serpPerRun: 1 + Math.max(0, Math.min(10, Number(process.env.CONTACT_ENRICH_LIMIT) || 0)),
           contactEnrichLimit: Math.max(0, Math.min(10, Number(process.env.CONTACT_ENRICH_LIMIT) || 0)),
@@ -574,6 +590,10 @@ const server = http.createServer(async (req, res) => {
       }
       if (!list.length) return sendJson(res, 400, { error: '当前范围没有可导出的线索' });
       const csv = buildLeadsCsv(list, productLinkedinKeyword());
+      usage.recordUsage({
+        type: 'export', provider: 'local', units: list.length,
+        detail: `scope=${scope}; category=${String(body.category || 'all')}; leads=${list.length}`,
+      });
       const name = `leads-${scope}-${new Date().toISOString().slice(0, 10)}.csv`;
       res.writeHead(200, {
         'Content-Type': 'text/csv; charset=utf-8',
@@ -604,6 +624,7 @@ const server = http.createServer(async (req, res) => {
     }
 
     if (p === '/api/keyword-suggest' && req.method === 'POST') {
+      if (!licenseGate(res)) return;
       const body = await readBody(req);
       if (!hasRealKey(process.env.DEEPSEEK_API_KEY)) {
         return sendJson(res, 400, { error: '尚未配置 DeepSeek API Key，请检查 .env 中的 DEEPSEEK_API_KEY' });
@@ -660,6 +681,36 @@ const server = http.createServer(async (req, res) => {
       } finally {
         try { fs.unlinkSync(outFile); } catch { /* ignore */ }
       }
+    }
+
+    if (p === '/api/license' && req.method === 'GET') {
+      return sendJson(res, 200, license.checkLicense());
+    }
+
+    if (p === '/api/license/activate' && req.method === 'POST') {
+      const body = await readBody(req);
+      const result = license.activate(String(body.token || ''));
+      if (!result.ok) return sendJson(res, 400, result);
+      return sendJson(res, 200, { ...result, check: license.checkLicense() });
+    }
+
+    if (p === '/api/usage' && req.method === 'GET') {
+      const days = Math.max(1, Math.min(365, Number(url.searchParams.get('days')) || 30));
+      return sendJson(res, 200, {
+        summary: usage.getUsageSummary({ days }),
+        recent: usage.getUsageEvents({ limit: 50 }),
+      });
+    }
+
+    if (p === '/api/usage/report' && req.method === 'GET') {
+      const days = Math.max(1, Math.min(365, Number(url.searchParams.get('days')) || 30));
+      const csv = usage.buildUsageReportCsv({ days });
+      const name = `usage-report-${new Date().toISOString().slice(0, 10)}.csv`;
+      res.writeHead(200, {
+        'Content-Type': 'text/csv; charset=utf-8',
+        'Content-Disposition': `attachment; filename*=UTF-8''${encodeURIComponent(name)}`,
+      });
+      return res.end(csv);
     }
 
     if (p === '/api/download' && req.method === 'GET') {

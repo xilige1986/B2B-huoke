@@ -310,3 +310,23 @@
   - `CONTACT_ENRICH_LIMIT=1` 可选补全路径验证上限生效；面板已重启至 http://127.0.0.1:3456
 
 > 使用提示：Serper 免费 2500 次额度在每轮 1 次消耗的口径下约可跑 2500 轮；重复查询命中 72h 缓存不扣额度。当前 `.env` 仅配置 Serper，如需额度耗尽自动续跑，可补充 `SERPAPI_KEY`。
+
+---
+
+## 第十一批：A 模式本地授权 + 用量统计
+
+- [x] **11.1 License 签发与离线校验（Ed25519）**
+  - `config/license-public.key` 随软件分发，`data/license-private.key` 仅授权方保管（`.gitignore` 已排除 `data/` 与 `*.private.key`）
+  - `server/license.js`：硬件特征 + `data/.machine-id` 生成机器码 `B2B-XXXX-XXXX-XXXX-XXXX`；`B2BLIC1.<payload>.<sig>` 令牌验签；支持绑定机器 / `--any`、到期、轮数上限、系统时间回拨保护
+  - `scripts/license-tool.js`（`npm run license`）：`init / create / install / status / usage / report`
+- [x] **11.2 SQLite 用量事件与报告**
+  - `server/usage-store.js` 新增 `usage_events` 表，记录 `run / serp / ai / keyword / export`，含 token 数、缓存节省、成本估算与 CSV 报告
+  - 埋点：`src/core/cache.ts`（SERP）、`src/skills/ai/scorer.ts`、`keyword-suggest.ts`、`composer.ts`（DeepSeek token）、`src/index.ts`（挖掘轮次）、`server/ui-server.js`（CSV 导出）
+- [x] **11.3 面板与 CLI 接入**
+  - 面板状态栏新增授权胶囊，左栏新增「授权与用量」卡片（机器码一键复制、激活表单、四项用量指标、用量报告下载）
+  - `/api/config`、`/api/license`、`/api/license/activate`、`/api/usage`、`/api/usage/report`；`/api/run` 与 `/api/keyword-suggest` 未授权返回 402；CLI 入口同样校验并友好报错
+  - `.env` / `.env.example` 新增 `LICENSE_REQUIRED=true` 与成本单价配置；README 增加第 7 节授权签发与用量说明
+- [x] **11.4 验收**
+  - `npx tsc --noEmit`、服务端与前端语法检查通过；本机已签发并激活一年期授权
+  - 错误机器码 / 篡改签名 / 过期授权 / 轮数上限均被拦截（402 或 400），恢复授权后正常
+  - 缓存命中复跑记录 `run=1, serp=0, ai=2`（token 1811），`/api/usage/report` CSV 明细正确；面板 HTTP 200

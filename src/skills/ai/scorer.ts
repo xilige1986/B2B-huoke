@@ -6,6 +6,10 @@ import { withCache, cacheKey } from '../../core/cache';
 import { mapWithLimit, envConcurrency, withRetry } from '../../core/concurrency';
 import { getIndustry, IndustryProfile } from '../../core/industry';
 import { getSellerProducts } from '../../core/seller-profile';
+// eslint-disable-next-line @typescript-eslint/no-var-requires
+const usageStore = require('../../../server/usage-store') as {
+  recordUsage: (entry: Record<string, unknown>) => void;
+};
 
 const DEEPSEEK_API = 'https://api.deepseek.com/chat/completions';
 
@@ -31,6 +35,14 @@ async function callDeepSeek(prompt: string): Promise<string> {
     }
   ));
 
+  usageStore.recordUsage({
+    type: 'ai',
+    provider: 'deepseek',
+    units: 1,
+    promptTokens: res.data?.usage?.prompt_tokens || 0,
+    completionTokens: res.data?.usage?.completion_tokens || 0,
+    detail: 'lead-scoring',
+  });
   return res.data.choices?.[0]?.message?.content || '';
 }
 

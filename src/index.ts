@@ -1,8 +1,16 @@
 import dotenv from 'dotenv';
 dotenv.config();
 
+// eslint-disable-next-line @typescript-eslint/no-var-requires
+const license = require('../server/license') as { assertLicense: () => { license: any } };
+// eslint-disable-next-line @typescript-eslint/no-var-requires
+const usageStore = require('../server/usage-store') as {
+  recordUsage: (entry: Record<string, unknown>) => void;
+};
+
 import { runHuntingWorkflow } from './workflows/hunting';
 import { logger } from './core/logger';
+import { getSerpUsage, getCacheCounters } from './core/cache';
 import { getIndustry } from './core/industry';
 import {
   buildGoogleSearchUrl,
@@ -67,6 +75,12 @@ function parseArgs() {
 }
 
 async function main() {
+  try {
+    license.assertLicense();
+  } catch (err: any) {
+    logger.error(String(err?.message || err));
+    process.exit(1);
+  }
   const cliOpts = parseArgs();
   if (cliOpts.industry) process.env.INDUSTRY = cliOpts.industry;
   const industry = getIndustry();
@@ -120,6 +134,18 @@ async function main() {
 
   try {
     const leads = await runHuntingWorkflow(opts);
+    const serp = getSerpUsage();
+    const cache = getCacheCounters();
+    usageStore.recordUsage({
+      type: 'run',
+      provider: 'local',
+      units: 1,
+      cacheSaved: Math.max(0, cache.misses - serp.serpCalls),
+      detail: JSON.stringify({
+        keyword: keywords[0], gl: gl || '', hl: hl || '', num: opts.maxResults,
+        qualifiedLeads: leads.length, serpCalls: serp.serpCalls,
+      }).slice(0, 900),
+    });
     logger.info(`Done. ${leads.length} qualified leads found.`);
   } catch (err: any) {
     logger.error('Workflow failed', { error: err.message });

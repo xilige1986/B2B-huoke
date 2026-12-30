@@ -14,8 +14,9 @@ logs/
 *.log
 npm-debug.log*
 
-# Runtime data
+# Runtime data (includes issuer's Ed25519 private key — NEVER commit)
 data/
+*.private.key
 
 # Export output
 exports/

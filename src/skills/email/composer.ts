@@ -4,6 +4,10 @@ import { withCache, cacheKey } from '../../core/cache';
 import { withRetry } from '../../core/concurrency';
 import { getIndustry, IndustryProfile } from '../../core/industry';
 import { getSellerProducts } from '../../core/seller-profile';
+// eslint-disable-next-line @typescript-eslint/no-var-requires
+const usageStore = require('../../../server/usage-store') as {
+  recordUsage: (entry: Record<string, unknown>) => void;
+};
 
 export interface EmailDraft {
   to: string;
@@ -172,6 +176,14 @@ RULES:
           timeout: 30000,
         }
       ));
+      usageStore.recordUsage({
+        type: 'ai',
+        provider: 'deepseek',
+        units: 1,
+        promptTokens: res.data?.usage?.prompt_tokens || 0,
+        completionTokens: res.data?.usage?.completion_tokens || 0,
+        detail: 'email-draft',
+      });
       const raw = res.data.choices?.[0]?.message?.content || '';
       const parsed = JSON.parse(raw.replace(/```json|```/g, '').trim());
       if (!parsed.subject || !parsed.bodyText) throw new Error('Incomplete email draft');
