@@ -484,6 +484,15 @@ const server = http.createServer(async (req, res) => {
       return serveHtml(res);
     }
 
+    if (p === '/favicon.svg' || p === '/favicon.ico' || p === '/favicon.png') {
+      const type = p.endsWith('.svg') ? 'image/svg+xml'
+        : p.endsWith('.png') ? 'image/png' : 'image/x-icon';
+      const file = path.join(ROOT, 'ui', path.basename(p));
+      if (!fs.existsSync(file)) return sendJson(res, 404, { error: 'Not found' });
+      res.writeHead(200, { 'Content-Type': type, 'Cache-Control': 'public, max-age=86400' });
+      return fs.createReadStream(file).pipe(res);
+    }
+
     if (p === '/api/config' && req.method === 'GET') {
       const active = currentRunId ? runs.get(currentRunId) : null;
       return sendJson(res, 200, {
